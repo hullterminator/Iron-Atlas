@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IronAtlas — Gym Equipment Animations, Muscle Guide & Daily Tracker</title>
+  <meta name="description" content="Static GitHub Pages gym exercise library with animated equipment demos, interactive muscle training map, starter full-body weekly cycle, onboarding tailoring, username-only profiles, and daily check-in." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="brandHomeBtn" role="button" tabindex="0">
+        <div class="brand-mark">IA</div>
+        <div>
+          <span class="brand-title">IronAtlas</span>
+          <span class="brand-sub">Equipment Animations • Muscle Map • Check-In</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Main Sections">
+        <button class="nav-btn active" data-tab="overview">My Plan</button>
+        <button class="nav-btn" data-tab="exercises">Exercises &amp; Equipment</button>
+        <button class="nav-btn" data-tab="muscles">Muscle Training</button>
+        <button class="nav-btn" data-tab="cycles">Weekly Cycles</button>
+        <button class="nav-btn" data-tab="checkin">Daily Check-In</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn btn-sm" id="themeToggleBtn" title="Toggle Light/Dark Theme">Theme</button>
+        <button class="btn btn-sm btn-cyan" id="openOnboardingBtn">Tailor Plan</button>
+        <button class="user-pill" id="openAuthBtn">
+          <span class="user-avatar" id="headerAvatar">?</span>
+          <span id="headerUsername">Sign In</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- OVERVIEW / MY TAILORED PLAN -->
+    <section id="tab-overview" class="tab-panel">
+      <div class="hero-card">
+        <div class="hero-grid">
+          <div>
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.65rem;">
+              <span class="badge badge-red" id="heroGoalBadge">Goal: Starter Full-Body</span>
+              <span class="badge badge-cyan" id="heroLevelBadge">Level: Beginner</span>
+              <span class="badge badge-green" id="heroEquipBadge">Equipment: Full Gym</span>
+            </div>
+            <h1 id="heroGreeting" style="margin:0 0 0.45rem;font-size:1.75rem;letter-spacing:-0.02em;">Welcome to IronAtlas</h1>
+            <p id="heroSubtitle" style="margin:0;color:var(--text-muted);max-width:60ch;">
+              Sign in with just a username, tailor your workouts (Aesthetic, Strength Build, or Starting Up) with optional vitals &amp; injury screening, and explore 876 exercises with smooth 60fps animations.
+            </p>
+            <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:1rem;">
+              <button class="btn btn-primary" id="heroStartQuizBtn">Customize Starting Questions</button>
+              <button class="btn btn-green" id="heroCheckInBtn">Daily Check-In</button>
+              <button class="btn" id="heroBrowseEquipBtn">Browse Gym Equipment</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi">
+              <div class="kpi-label">Current Streak</div>
+              <div class="kpi-val" id="kpiStreak">0 days</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Today Status</div>
+              <div class="kpi-val" id="kpiTodayStatus">Pending</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Active Cycle</div>
+              <div class="kpi-val" id="kpiActiveCycle" style="font-size:1rem;">Starter Full-Body</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Saved Bookmarks</div>
+              <div class="kpi-val" id="kpiBookmarks">0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-2" style="margin-bottom:1.35rem;">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.6rem;">
+            <h2 style="margin:0;font-size:1.15rem;">Today's Tailored Session</h2>
+            <span class="badge badge-cyan" id="todayCycleDayLabel">Day 1</span>
+          </div>
+          <p id="todayCycleFocus" style="margin:0 0 0.8rem;color:var(--text-muted);font-size:0.88rem;"></p>
+          <div id="todaySessionPreview"></div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.6rem;">
+            <h2 style="margin:0;font-size:1.15rem;">Prescription For Your Goal</h2>
+            <span class="badge badge-red" id="prescriptionGoalTag">Tailored</span>
+          </div>
+          <div id="prescriptionSummary" style="font-size:0.88rem;color:var(--text-muted);"></div>
+          <div style="margin-top:0.85rem;">
+            <strong style="font-size:0.84rem;display:block;margin-bottom:0.4rem;">Focus Muscles Selected</strong>
+            <div id="focusMuscleBadges" style="display:flex;flex-wrap:wrap;gap:0.35rem;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="bodyProfileCard" style="margin-bottom:1.35rem;"></div>
+
+      <div class="section-header">
+        <div>
+          <h2>Recommended Exercises For You</h2>
+          <p>Matched to your goal, equipment access, and focus muscle groups — click any card for animated equipment demo.</p>
+        </div>
+        <button class="btn btn-sm" id="viewAllRecommendedBtn">Explore All 876 Exercises &rarr;</button>
+      </div>
+      <div class="exercise-grid" id="recommendedGrid"></div>
+    </section>
+
+    <!-- EXERCISES & GYM EQUIPMENT ANIMATIONS -->
+    <section id="tab-exercises" class="tab-panel hidden">
+      <div class="section-header">
+        <div>
+          <h2>Exercises &amp; Gym Equipment Animations</h2>
+          <p>Filter by gym equipment to see animated movement loops, interactive machine/rack diagrams, and setup instructions.</p>
+        </div>
+        <div style="display:flex;gap:0.5rem;align-items:center;">
+          <label style="font-size:0.82rem;display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer;">
+            <input type="checkbox" id="autoAnimateCardsToggle" checked />
+            60fps Live Animations
+          </label>
+          <label style="font-size:0.82rem;display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer;">
+            <input type="checkbox" id="bookmarksOnlyToggle" />
+            Bookmarked only
+          </label>
+        </div>
+      </div>
+
+      <div class="chip-bar" id="equipmentChipBar" aria-label="Gym Equipment Filter"></div>
+
+      <div id="equipmentGuideBanner" class="equipment-guide-box hidden"></div>
+
+      <div class="filter-bar">
+        <input type="search" id="exSearchInput" class="input" placeholder="Search exercise name, cue, or equipment (e.g. bench, cable, wrist)..." />
+        <select id="exMuscleSelect" class="select" aria-label="Filter by Muscle">
+          <option value="all">All Muscles</option>
+        </select>
+        <select id="exGoalSelect" class="select" aria-label="Filter by Training Goal">
+          <option value="all">All Goals (Strength &amp; Aesthetic)</option>
+          <option value="strength">Strength Build (Compound / Heavy)</option>
+          <option value="aesthetic">Aesthetic / Hypertrophy (Isolation &amp; Shape)</option>
+          <option value="starter">Starter Friendly (Beginner)</option>
+          <option value="cardio">Cardio &amp; Conditioning</option>
+        </select>
+        <select id="exLevelSelect" class="select" aria-label="Filter by Difficulty">
+          <option value="all">All Levels</option>
+          <option value="beginner">Beginner</option>
+          <option value="intermediate">Intermediate</option>
+          <option value="expert">Expert</option>
+        </select>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;font-size:0.84rem;color:var(--text-muted);">
+        <span id="exResultCount">Loading exercises...</span>
+        <button class="btn btn-sm" id="resetFiltersBtn">Reset Filters</button>
+      </div>
+
+      <div class="exercise-grid" id="exerciseGrid"></div>
+      <div style="text-align:center;margin-top:1.25rem;">
+        <button class="btn btn-cyan hidden" id="loadMoreExBtn">Load More Exercises</button>
+      </div>
+    </section>
+
+    <!-- SPECIFIC MUSCLE TRAINING -->
+    <section id="tab-muscles" class="tab-panel hidden">
+      <div class="section-header">
+        <div>
+          <h2>Specific Muscle Training Section</h2>
+          <p>Click any muscle on the front or back body map (or choose a muscle tag) to get targeted exercises and equipment options.</p>
+        </div>
+      </div>
+
+      <div class="chip-bar" id="muscleChipBar"></div>
+
+      <div class="muscle-layout">
+        <div class="anatomy-card">
+          <strong style="font-size:0.95rem;">Interactive Muscle Map</strong>
+          <p style="margin:0.2rem 0 0;font-size:0.78rem;color:var(--text-muted);">Red highlighted regions show the active target muscle.</p>
+          <div id="muscleMapHost"></div>
+        </div>
+
+        <div>
+          <div class="card" id="muscleDetailCard" style="margin-bottom:1rem;"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;flex-wrap:wrap;gap:0.5rem;">
+            <strong id="muscleExerciseHeading" style="font-size:1.05rem;">Targeted Exercises</strong>
+            <select id="muscleEquipFilter" class="select" style="width:auto;min-width:180px;">
+              <option value="all">All Equipment</option>
+            </select>
+          </div>
+          <div class="exercise-grid" id="muscleExerciseGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WEEKLY CYCLES -->
+    <section id="tab-cycles" class="tab-panel hidden">
+      <div class="section-header">
+        <div>
+          <h2>Weekly Workout Cycles</h2>
+          <p>Start with the <strong>Starter Full-Body Weekly Cycle</strong> or switch to Push/Pull/Legs, Arnold, Bro Split, or Upper/Lower + Endurance.</p>
+        </div>
+        <button class="btn btn-primary btn-sm" id="setActiveCycleBtn">Set Selected As My Active Cycle</button>
+      </div>
+
+      <div class="chip-bar" id="cycleTabBar"></div>
+      <div class="card" id="cycleSummaryCard" style="margin-bottom:1rem;"></div>
+      <div id="cycleDaysContainer"></div>
+    </section>
+
+    <!-- DAILY CHECK-IN -->
+    <section id="tab-checkin" class="tab-panel hidden">
+      <div class="section-header">
+        <div>
+          <h2>Daily Check-In &amp; Consistency Tracker</h2>
+          <p>Check in daily per username to log completed exercises, track streaks, and inspect your 35-day training calendar.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-2" style="align-items:start;">
+        <div class="card">
+          <h3 style="margin:0 0 0.75rem;">Log Today's Check-In</h3>
+          <form id="checkinForm" style="display:flex;flex-direction:column;gap:0.75rem;">
+            <div class="grid grid-2" style="gap:0.65rem;">
+              <div>
+                <label style="font-size:0.78rem;color:var(--text-muted);display:block;margin-bottom:0.25rem;">Date</label>
+                <input type="date" id="ciDate" class="input" required />
+              </div>
+              <div>
+                <label style="font-size:0.78rem;color:var(--text-muted);display:block;margin-bottom:0.25rem;">Status / Session</label>
+                <select id="ciSessionSelect" class="select"></select>
+              </div>
+            </div>
+
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
+                <label style="font-size:0.78rem;color:var(--text-muted);">Exercises Completed (optional weights/reps)</label>
+                <button type="button" class="btn btn-sm" id="ciCheckAllBtn">Check All</button>
+              </div>
+              <div id="ciExerciseChecklist"></div>
+            </div>
+
+            <div class="grid grid-2" style="gap:0.65rem;">
+              <div>
+                <label style="font-size:0.78rem;color:var(--text-muted);display:block;margin-bottom:0.25rem;">Energy / Readiness (1-5)</label>
+                <select id="ciEnergy" class="select">
+                  <option value="5">5 - Peak / Strong</option>
+                  <option value="4" selected>4 - Solid Session</option>
+                  <option value="3">3 - Moderate</option>
+                  <option value="2">2 - Fatigued / Light</option>
+                  <option value="1">1 - Recovery Needed</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size:0.78rem;color:var(--text-muted);display:block;margin-bottom:0.25rem;">Bodyweight (optional)</label>
+                <input type="text" id="ciWeight" class="input" placeholder="e.g. 72.5 kg or 160 lbs" />
+              </div>
+            </div>
+
+            <div>
+              <label style="font-size:0.78rem;color:var(--text-muted);display:block;margin-bottom:0.25rem;">Check-In Note</label>
+              <textarea id="ciNotes" class="textarea" rows="2" placeholder="PRs hit, form cues, sleep quality, pump..."></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Save Daily Check-In</button>
+          </form>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:1rem;">
+          <div class="card">
+            <h3 style="margin:0 0 0.6rem;">35-Day Check-In Calendar</h3>
+            <div class="kpi-row" style="margin-top:0;margin-bottom:0.75rem;">
+              <div class="kpi">
+                <div class="kpi-label">Streak</div>
+                <div class="kpi-val" id="ciStreakVal">0</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Total Check-Ins</div>
+                <div class="kpi-val" id="ciTotalVal">0</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Last 7 Days</div>
+                <div class="kpi-val" id="ciWeekVal">0/7</div>
+              </div>
+            </div>
+            <div class="calendar-grid" id="ciCalendarGrid"></div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin:0 0 0.65rem;">Recent Check-In Log</h3>
+            <div id="ciHistoryList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- EXERCISE & EQUIPMENT ANIMATION MODAL -->
+  <div id="exerciseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="exModalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <div id="exModalBadges" style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.35rem;"></div>
+          <h2 id="exModalTitle" style="margin:0;font-size:1.35rem;">Exercise Title</h2>
+        </div>
+        <button class="btn btn-sm" id="closeExModalBtn">Close</button>
+      </div>
+
+      <div class="modal-split">
+        <div>
+          <div class="anim-stage">
+            <div class="anim-viewport" id="exModalViewport"></div>
+            <div class="anim-scrub-row">
+              <span style="font-size:0.72rem;color:var(--text-muted);font-weight:700;">Rep Phase</span>
+              <input type="range" id="exAnimScrub" class="anim-scrub" min="0" max="100" value="0" aria-label="Scrub exercise animation phase" />
+              <span id="exAnimPctLabel" style="font-size:0.72rem;color:var(--cyan);font-weight:700;min-width:34px;text-align:right;">0%</span>
+            </div>
+            <div class="anim-controls">
+              <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                <button class="btn btn-sm btn-primary" id="exAnimPlayBtn">Pause</button>
+                <button class="btn btn-sm" id="exAnimModeBtn">Start &amp; Peak Photos</button>
+                <button class="btn btn-sm" id="exFrameStepBtn">Jump: Peak</button>
+              </div>
+              <select id="exAnimSpeedSelect" class="select" style="width:auto;padding:0.3rem 0.55rem;font-size:0.78rem;">
+                <option value="0.5">0.5x Slow</option>
+                <option value="1" selected>1x Normal</option>
+                <option value="1.5">1.5x Fast</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="exModalRefStrip" class="modal-ref-strip hidden"></div>
+
+          <div class="card" style="margin-top:0.85rem;padding:0.9rem;">
+            <strong style="font-size:0.86rem;color:var(--cyan);display:block;margin-bottom:0.35rem;" id="exModalEquipTitle">Equipment Setup &amp; Usage</strong>
+            <ul id="exModalEquipSteps" style="margin:0;padding-left:1.15rem;font-size:0.82rem;color:var(--text-muted);"></ul>
+            <p id="exModalEquipSafety" style="margin:0.5rem 0 0;font-size:0.8rem;color:#fca5a5;"></p>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:0.75rem;">
+          <div class="card" style="padding:0.9rem;background:var(--bg-elev);">
+            <strong style="font-size:0.84rem;display:block;margin-bottom:0.25rem;">Tailored Target Prescription</strong>
+            <div id="exModalPrescription" style="font-size:0.86rem;color:var(--text-muted);"></div>
+          </div>
+
+          <div>
+            <strong style="font-size:0.9rem;display:block;margin-bottom:0.4rem;">Execution Instructions</strong>
+            <ol id="exModalInstructions" style="margin:0;padding-left:1.2rem;font-size:0.84rem;color:var(--text-muted);display:flex;flex-direction:column;gap:0.35rem;"></ol>
+          </div>
+
+          <div style="margin-top:auto;display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button class="btn btn-cyan" id="exModalBookmarkBtn">Bookmark Exercise</button>
+            <button class="btn btn-green" id="exModalLogTodayBtn">Add to Today's Check-In</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- USERNAME-ONLY SIGN IN MODAL -->
+  <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-box narrow">
+      <div class="modal-head">
+        <div>
+          <h2 id="authModalTitle" style="margin:0;font-size:1.3rem;">Username-Only Sign In</h2>
+          <p style="margin:0.25rem 0 0;font-size:0.84rem;color:var(--text-muted);">
+            No password needed. Each username stores its own tailored plan, preferences, bookmarks, and daily check-ins in your browser.
+          </p>
+        </div>
+        <button class="btn btn-sm" id="closeAuthModalBtn">Close</button>
+      </div>
+
+      <form id="authForm" style="display:flex;gap:0.5rem;margin-bottom:1rem;">
+        <input type="text" id="authUsernameInput" class="input" placeholder="Enter username (e.g. alex, priya)..." required minlength="2" maxlength="32" />
+        <button type="submit" class="btn btn-primary">Continue</button>
+      </form>
+
+      <div>
+        <strong style="font-size:0.84rem;color:var(--text-muted);display:block;margin-bottom:0.45rem;">Saved Local Profiles</strong>
+        <div id="savedProfilesList" style="display:flex;flex-direction:column;gap:0.45rem;"></div>
+      </div>
+
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:1rem;padding-top:0.85rem;border-top:1px solid var(--border);">
+        <button type="button" class="btn btn-sm" id="exportDataBtn">Export All Profiles (JSON)</button>
+        <label class="btn btn-sm" style="cursor:pointer;">
+          Import Backup JSON
+          <input type="file" id="importDataInput" accept=".json" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- STARTING QUESTIONS (ONBOARDING QUIZ) MODAL -->
+  <div id="onboardingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="quizModalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h2 id="quizModalTitle" style="margin:0;font-size:1.3rem;">Tailor Your Training Plan</h2>
+          <p style="margin:0.2rem 0 0;font-size:0.84rem;color:var(--text-muted);">
+            Answer a few starting questions so we customize exercises, rep ranges, rest times, and your weekly cycle.
+          </p>
+        </div>
+        <button class="btn btn-sm" id="closeOnboardingBtn">Close</button>
+      </div>
+
+      <form id="onboardingForm" style="display:flex;flex-direction:column;gap:1rem;">
+        <div>
+          <strong style="font-size:0.9rem;">1. What is your primary training goal?</strong>
+          <div class="option-grid" id="quizGoalOptions">
+            <button type="button" class="option-tile" data-goal="aesthetic">
+              <strong>Aesthetic Body</strong>
+              <span>Muscle symmetry, hypertrophy (8-15 reps, 60-90s rest)</span>
+            </button>
+            <button type="button" class="option-tile" data-goal="strength">
+              <strong>Strength Build</strong>
+              <span>Max force &amp; heavy compounds (3-6 reps, 2-3m rest)</span>
+            </button>
+            <button type="button" class="option-tile" data-goal="starter">
+              <strong>Starting Up / Full Body</strong>
+              <span>Learn gym equipment safely (3 days/week full body)</span>
+            </button>
+            <button type="button" class="option-tile" data-goal="athletic">
+              <strong>Athletic &amp; Endurance</strong>
+              <span>Upper/Lower resistance + steady-state cardio</span>
+            </button>
+            <button type="button" class="option-tile" data-goal="fat-loss">
+              <strong>Fat Loss &amp; Lean Tone</strong>
+              <span>Higher-density compound circuits + conditioning</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-2">
+          <div>
+            <strong style="font-size:0.9rem;">2. Experience level?</strong>
+            <div class="option-grid" id="quizLevelOptions">
+              <button type="button" class="option-tile" data-level="beginner">
+                <strong>Beginner</strong>
+                <span>0-6 months lifting</span>
+              </button>
+              <button type="button" class="option-tile" data-level="intermediate">
+                <strong>Intermediate</strong>
+                <span>6-24 months consistent</span>
+              </button>
+              <button type="button" class="option-tile" data-level="advanced">
+                <strong>Advanced</strong>
+                <span>2+ years structured training</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <strong style="font-size:0.9rem;">3. Days per week you can train?</strong>
+            <div class="option-grid" id="quizDaysOptions">
+              <button type="button" class="option-tile" data-days="3">
+                <strong>3 Days / Week</strong>
+                <span>Starter Full-Body Cycle</span>
+              </button>
+              <button type="button" class="option-tile" data-days="4-5">
+                <strong>4-5 Days / Week</strong>
+                <span>Upper / Lower + Cardio</span>
+              </button>
+              <button type="button" class="option-tile" data-days="6">
+                <strong>6 Days / Week</strong>
+                <span>PPL, Arnold, or Bro Split</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <strong style="font-size:0.9rem;">4. Available gym equipment?</strong>
+          <div class="option-grid" id="quizEquipOptions">
+            <button type="button" class="option-tile" data-equip="full-gym">
+              <strong>Full Commercial Gym</strong>
+              <span>Barbells, dumbbells, cables, machines</span>
+            </button>
+            <button type="button" class="option-tile" data-equip="dumbbells-bench">
+              <strong>Dumbbells &amp; Bench</strong>
+              <span>Free-weight home or minimal gym setup</span>
+            </button>
+            <button type="button" class="option-tile" data-equip="kettlebell-bands">
+              <strong>Kettlebells &amp; Bands</strong>
+              <span>Compact functional training</span>
+            </button>
+            <button type="button" class="option-tile" data-equip="bodyweight">
+              <strong>Bodyweight Only</strong>
+              <span>Pull-up/dip bars &amp; calisthenics</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <strong style="font-size:0.9rem;">5. Priority muscles to emphasize (multi-select)</strong>
+          <div class="chip-bar" id="quizFocusMuscles" style="margin-top:0.45rem;margin-bottom:0;"></div>
+        </div>
+
+        <div class="optional-section-box" id="quizOptionalSection">
+          <div class="optional-skip-banner">
+            <div>
+              <strong style="font-size:0.92rem;color:var(--cyan);">Body Vitals, Physical Metrics &amp; Injury Screening (All Optional)</strong>
+              <div style="font-size:0.78rem;color:var(--text-muted);">
+                Share age, sex, weight, height, vitals, or past accidents/injuries for smarter exercise cautions &amp; calorie targets — or skip in one click.
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-cyan" id="skipOptionalQuizBtn">Skip Optional &amp; Generate Plan &rarr;</button>
+          </div>
+
+          <div style="margin-top:0.9rem;">
+            <strong style="font-size:0.88rem;">6. Sex / Gender &amp; Body Metrics (Optional)</strong>
+            <div class="option-grid" id="quizGenderOptions" style="margin-bottom:0.75rem;">
+              <button type="button" class="option-tile" data-gender="male">
+                <strong>Male</strong>
+                <span>Baseline physiology profile</span>
+              </button>
+              <button type="button" class="option-tile" data-gender="female">
+                <strong>Female</strong>
+                <span>Baseline physiology profile</span>
+              </button>
+              <button type="button" class="option-tile" data-gender="non-binary">
+                <strong>Non-Binary</strong>
+                <span>Balanced midpoint estimate</span>
+              </button>
+              <button type="button" class="option-tile" data-gender="prefer-not-to-say">
+                <strong>Prefer Not to Say</strong>
+                <span>Skip gender selection</span>
+              </button>
+            </div>
+
+            <div class="vitals-grid">
+              <div>
+                <label class="field-label" for="obAge">Age (years)</label>
+                <input type="number" id="obAge" class="input" min="13" max="100" placeholder="e.g. 26" />
+              </div>
+
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.25rem;">
+                  <label class="field-label" style="margin:0;">Weight</label>
+                  <div class="unit-pill-group">
+                    <button type="button" class="unit-pill active" data-weight-unit="kg">kg</button>
+                    <button type="button" class="unit-pill" data-weight-unit="lbs">lbs</button>
+                  </div>
+                </div>
+                <input type="number" step="0.1" min="25" max="350" id="obWeight" class="input" placeholder="e.g. 72 kg" />
+              </div>
+
+              <div>
+                <label class="field-label" for="obTargetWeight">Target Weight (optional)</label>
+                <input type="number" step="0.1" min="25" max="350" id="obTargetWeight" class="input" placeholder="e.g. 75 kg" />
+              </div>
+
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.25rem;">
+                  <label class="field-label" style="margin:0;">Height</label>
+                  <div class="unit-pill-group">
+                    <button type="button" class="unit-pill active" data-height-unit="cm">cm</button>
+                    <button type="button" class="unit-pill" data-height-unit="ft-in">ft / in</button>
+                  </div>
+                </div>
+                <input type="number" step="0.5" min="90" max="250" id="obHeightCm" class="input" placeholder="e.g. 176 cm" />
+                <div id="obHeightFtInWrap" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:0.35rem;">
+                  <input type="number" min="3" max="8" id="obHeightFt" class="input" placeholder="ft (e.g. 5)" />
+                  <input type="number" min="0" max="11" id="obHeightIn" class="input" placeholder="in (e.g. 9)" />
+                </div>
+              </div>
+
+              <div>
+                <label class="field-label" for="obRhr">Resting Heart Rate (bpm)</label>
+                <input type="number" min="35" max="140" id="obRhr" class="input" placeholder="e.g. 64 bpm" />
+              </div>
+
+              <div>
+                <label class="field-label" for="obBp">Blood Pressure (optional)</label>
+                <input type="text" id="obBp" class="input" maxlength="16" placeholder="e.g. 118/76" />
+              </div>
+
+              <div>
+                <label class="field-label" for="obBodyFat">Body Fat % (optional)</label>
+                <input type="number" step="0.5" min="4" max="60" id="obBodyFat" class="input" placeholder="e.g. 16%" />
+              </div>
+
+              <div>
+                <label class="field-label" for="obSleep">Avg Sleep (hrs/night)</label>
+                <input type="number" step="0.5" min="3" max="14" id="obSleep" class="input" placeholder="e.g. 7.5 hrs" />
+              </div>
+
+              <div>
+                <label class="field-label" for="obActivity">Daily Activity Outside Gym</label>
+                <select id="obActivity" class="select">
+                  <option value="">Not specified (Optional)</option>
+                  <option value="sedentary">Sedentary / Desk Job</option>
+                  <option value="light">Lightly Active (1-3 workouts/wk)</option>
+                  <option value="moderate">Moderately Active (3-5/wk)</option>
+                  <option value="very-active">Very Active / Physical Job</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="obVitalsPreview" class="vitals-preview-bar hidden"></div>
+          </div>
+
+          <div style="margin-top:0.95rem;padding-top:0.85rem;border-top:1px solid var(--border);">
+            <strong style="font-size:0.88rem;">7. Past Accidents, Injuries &amp; Medical Limitations (Optional)</strong>
+            <p style="margin:0.2rem 0 0.5rem;font-size:0.78rem;color:var(--text-muted);">
+              Select any affected joints, accident history, or PAR-Q flags so exercises automatically display joint-safe warnings and prioritize friendly alternatives.
+            </p>
+            <div class="chip-bar" id="quizInjuryChips" style="margin-bottom:0.65rem;"></div>
+
+            <div class="grid grid-2" style="gap:0.65rem;">
+              <div>
+                <label class="field-label" for="obParqClearance">Doctor / Medical / Dizziness Readiness (PAR-Q)</label>
+                <select id="obParqClearance" class="select">
+                  <option value="none">No medical limitations reported</option>
+                  <option value="modified">Modified intensity advised (recovering from injury/accident)</option>
+                  <option value="physician">Physician clearance / Avoid extreme valsalva or max loads</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="obInjuryNotes">Injury, Accident or Surgery Notes (optional)</label>
+                <input type="text" id="obInjuryNotes" class="input" maxlength="220" placeholder="e.g. Right shoulder rotator cuff / 2023 bike accident knee stiffness..." />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;padding-top:0.5rem;border-top:1px solid var(--border);">
+          <button type="button" class="btn" id="skipOptionalQuizFooterBtn">Skip Vitals &amp; Generate Plan</button>
+          <button type="submit" class="btn btn-primary">Save &amp; Generate My Plan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./data/exercises.js"></script>
+  <script src="./data/schedules.js"></script>
+  <script src="./js/equipment-animator.js"></script>
+  <script src="./js/muscle-map.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
