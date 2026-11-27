@@ -130,7 +130,13 @@ def main() -> int:
     for base in ex_payload.get("imageBaseUrls", []):
         assert_true(base.startswith("https://"), f"Non-HTTPS imageBaseUrl: {base}")
 
-    print(f"PASS: Validated {len(exercises)} exercises ({len(with_mp4)} MP4 videos, {len(with_gif)} 360px GIFs), {len(found_equipment)} equipment types, {len(found_muscles)} muscles, {len(referenced_ids)} schedule exercise links, 5 weekly cycles, muscle SVG map, username auth, onboarding, and check-in.")
+    # 4. Validate simple muscle groups & training split customization (AC4)
+    for marker in ['id="quizSplitOptions"', 'id="quizSimpleMuscles"', 'id="muscleGroupBar"', 'value="split:arnold-6day"', 'value="split:bro-6day"']:
+        assert_true(marker in html, f"index.html missing customization marker {marker}")
+    for js_marker in ["SIMPLE_MUSCLE_GROUPS", "SCHEDULE_EXERCISE_MAP", "preferredSplit", "data-quiz-group", "data-split"]:
+        assert_true(js_marker in app_js, f"app.js missing customization/split marker {js_marker}")
+
+    print(f"PASS: Validated {len(exercises)} exercises ({len(with_mp4)} MP4 videos, {len(with_gif)} 360px GIFs), {len(found_equipment)} equipment types, {len(found_muscles)} muscles, {len(referenced_ids)} schedule exercise links, 5 weekly cycles, muscle SVG map, username auth, onboarding, check-in, simple muscle groups, and split options.")
     return 0
 
 

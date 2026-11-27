@@ -122,7 +122,16 @@
   };
 
   function renderMuscleMapHTML(selectedMuscle) {
-    const sel = (m) => (selectedMuscle === m ? "muscle-zone selected" : "muscle-zone");
+    const activeSet = new Set(
+      Array.isArray(selectedMuscle)
+        ? selectedMuscle
+        : selectedMuscle instanceof Set
+          ? Array.from(selectedMuscle)
+          : selectedMuscle
+            ? [selectedMuscle]
+            : []
+    );
+    const sel = (m) => (activeSet.has(m) ? "muscle-zone selected" : "muscle-zone");
     return `
       <div class="anatomy-views">
         <div class="anatomy-figure">

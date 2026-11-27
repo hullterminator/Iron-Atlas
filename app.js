@@ -9,9 +9,74 @@
   const SCHEDULES = window.WORKOUT_SCHEDULES || [];
 
   const EXERCISE_BY_ID = new Map(EXERCISES.map((e) => [e.id, e]));
+  const SCHEDULE_EXERCISE_MAP = new Map(
+    SCHEDULES.map((s) => [
+      s.id,
+      new Set((s.days || []).flatMap((d) => (d.exercises || []).map((x) => x.exerciseId)))
+    ])
+  );
   const SCHEDULE_ID_SET = new Set(
     SCHEDULES.flatMap((s) => (s.days || []).flatMap((d) => (d.exercises || []).map((x) => x.exerciseId)))
   );
+  const SIMPLE_MUSCLE_GROUPS = [
+    {
+      id: "back",
+      label: "Back",
+      muscles: ["lats", "middle back", "lower back", "traps"],
+      heroMuscle: "lats",
+      role: "Covers lats (width / V-taper), middle back & rhomboids (thickness & posture), lower back, and traps.",
+      aestheticCue: "Pair wide-grip pulldowns or pull-ups (width) with seated cable or chest-supported rows (thickness) for 8-15 reps.",
+      strengthCue: "Progress barbell rows, weighted pull-ups, and deadlifts at 5-8 reps with a braced neutral spine.",
+      equipment: ["Barbell", "Cable", "Dumbbell", "Body Only"]
+    },
+    { id: "biceps", label: "Biceps", muscles: ["biceps"], heroMuscle: "biceps" },
+    { id: "triceps", label: "Triceps", muscles: ["triceps"], heroMuscle: "triceps" },
+    {
+      id: "legs",
+      label: "Legs",
+      muscles: ["quadriceps", "hamstrings", "glutes", "calves", "adductors", "abductors"],
+      heroMuscle: "quadriceps",
+      role: "Covers quadriceps, hamstrings, glutes, calves, inner thighs (adductors), and outer hips (abductors).",
+      aestheticCue: "Combine squat/leg-press patterns (quads), RDLs/leg curls (hamstrings), hip thrusts (glutes), and calf raises (10-20 reps).",
+      strengthCue: "Anchor leg days with barbell squats and Romanian deadlifts at 4-8 heavy reps with 2-3 min rest.",
+      equipment: ["Barbell", "Machine", "Dumbbell", "Kettlebells"]
+    },
+    { id: "abs", label: "Abs", muscles: ["abdominals"], heroMuscle: "abdominals" },
+    { id: "chest", label: "Chest", muscles: ["chest"], heroMuscle: "chest" },
+    { id: "shoulders", label: "Shoulders", muscles: ["shoulders"], heroMuscle: "shoulders" }
+  ];
+  const SIMPLE_GROUP_BY_ID = new Map(SIMPLE_MUSCLE_GROUPS.map((g) => [g.id, g]));
+  const MUSCLE_TO_SIMPLE_GROUP = new Map();
+  SIMPLE_MUSCLE_GROUPS.forEach((g) => {
+    g.muscles.forEach((m) => MUSCLE_TO_SIMPLE_GROUP.set(m, g.id));
+  });
+
+  function expandMuscleTargetSet(filterVal) {
+    if (!filterVal || filterVal === "all") return null;
+    if (filterVal.startsWith("group:")) {
+      const grp = SIMPLE_GROUP_BY_ID.get(filterVal.slice("group:".length));
+      return grp ? new Set(grp.muscles) : null;
+    }
+    return new Set([filterVal]);
+  }
+
+  function getFocusDisplayItems(focusList) {
+    const focusSet = new Set(focusList || []);
+    const items = [];
+    const covered = new Set();
+    SIMPLE_MUSCLE_GROUPS.forEach((g) => {
+      if (g.muscles.every((m) => focusSet.has(m))) {
+        items.push({ type: "group", id: g.id, label: g.label });
+        g.muscles.forEach((m) => covered.add(m));
+      }
+    });
+    (focusList || []).forEach((m) => {
+      if (!covered.has(m)) {
+        items.push({ type: "muscle", id: m, label: m });
+      }
+    });
+    return items;
+  }
   const ALL_MUSCLES = [
     "chest", "shoulders", "biceps", "triceps", "forearms",
     "lats", "middle back", "lower back", "traps", "abdominals",
@@ -105,8 +170,13 @@
       goal: "starter",
       level: "beginner",
       days: "3",
+      preferredSplit: "auto",
       equipmentAccess: "full-gym",
-      focusMuscles: ["chest", "lats", "quadriceps", "forearms"],
+      focusMuscles: [
+        "chest",
+        "lats", "middle back", "lower back", "traps",
+        "quadriceps", "hamstrings", "glutes", "calves", "adductors", "abductors"
+      ],
       gender: "",
       age: "",
       heightUnit: "cm",
@@ -174,7 +244,8 @@
     bookmarksOnly: false,
     autoAnimateCards: true,
     pageLimit: 24,
-    selectedMuscle: "forearms",
+    selectedMuscle: "lats",
+    selectedMuscleGroup: "back",
     muscleEquipFilter: "all",
     selectedCycleId: "starter-full-body",
     modalExercise: null,
@@ -206,6 +277,9 @@
   }
 
   function recommendScheduleForOnboarding(ob) {
+    if (ob.preferredSplit && ob.preferredSplit !== "auto" && SCHEDULES.some((s) => s.id === ob.preferredSplit)) {
+      return ob.preferredSplit;
+    }
     if (ob.goal === "starter" || ob.level === "beginner" || ob.days === "3") {
       return "starter-full-body";
     }
@@ -230,6 +304,10 @@
 
   function matchesGoalFilter(ex, goal) {
     if (!goal || goal === "all") return true;
+    if (goal.startsWith("split:")) {
+      const idSet = SCHEDULE_EXERCISE_MAP.get(goal.slice("split:".length));
+      return Boolean(idSet && idSet.has(ex.id));
+    }
     if (goal === "strength") {
       return ex.mechanic === "compound" || ["barbell", "kettlebells"].includes(ex.equipment) || ex.category === "powerlifting" || ex.category === "olympic weightlifting";
     }
@@ -688,37 +766,81 @@
     `;
 
     const focusWrap = document.getElementById("focusMuscleBadges");
-    const focusList = ob.focusMuscles && ob.focusMuscles.length ? ob.focusMuscles : ["chest", "lats", "quadriceps"];
-    focusWrap.innerHTML = focusList.map((m) => `
-      <button type="button" class="chip muscle-chip active" data-jump-muscle="${escapeHtml(m)}">${escapeHtml(m)}</button>
-    `).join("");
+    const focusList = ob.focusMuscles && ob.focusMuscles.length
+      ? ob.focusMuscles
+      : ["chest", "lats", "middle back", "lower back", "traps", "quadriceps", "hamstrings", "glutes", "calves"];
+    const displayChips = getFocusDisplayItems(focusList);
+    focusWrap.innerHTML = displayChips.map((item) => item.type === "group"
+      ? `<button type="button" class="chip muscle-chip active" data-jump-muscle-group="${escapeHtml(item.id)}">${escapeHtml(item.label)}</button>`
+      : `<button type="button" class="chip muscle-chip active" data-jump-muscle="${escapeHtml(item.id)}">${escapeHtml(item.label)}</button>`
+    ).join("");
 
     renderBodyProfileCard(ob, user);
 
     const viewAllBtn = document.getElementById("viewAllRecommendedBtn");
     if (viewAllBtn) viewAllBtn.textContent = `Explore All ${EXERCISES.length.toLocaleString()} Exercises \u2192`;
 
-    // Recommended exercises scored by focus muscles + goal + equipment access + video availability + injury safety
+    // Recommended exercises balanced across every selected muscle group + active split + goal + equipment access + safety
     const allowedEq = allowedEquipmentsForAccess(ob.equipmentAccess);
     const focusSet = new Set(focusList);
-    const scored = EXERCISES.filter((ex) => {
-      if (allowedEq && !allowedEq.has(ex.equipment)) return false;
-      return true;
-    }).map((ex) => {
-      let score = 0;
-      if ((ex.primaryMuscles || []).some((m) => focusSet.has(m))) score += 5;
-      if ((ex.secondaryMuscles || []).some((m) => focusSet.has(m))) score += 2;
-      if (matchesGoalFilter(ex, ob.goal)) score += 3;
-      if (ob.level === "beginner" && ex.level === "beginner") score += 2;
-      if (ex.videoUrl) score += 4;
-      if (SCHEDULE_ID_SET.has(ex.id)) score += 2;
-      if (ex.gifUrl) score += 1;
-      if (getExerciseSafetyNote(ex, ob)) score -= 8;
-      return { ex, score };
-    }).sort((a, b) => b.score - a.score).slice(0, 8).map((x) => x.ex);
+    const activeSplitSet = (sched && SCHEDULE_EXERCISE_MAP.get(sched.id)) || SCHEDULE_ID_SET;
+    const scoredList = EXERCISES.filter((ex) => !allowedEq || allowedEq.has(ex.equipment))
+      .map((ex) => {
+        let score = 0;
+        if ((ex.primaryMuscles || []).some((m) => focusSet.has(m))) score += 6;
+        if ((ex.secondaryMuscles || []).some((m) => focusSet.has(m))) score += 2;
+        if (activeSplitSet.has(ex.id)) score += 4;
+        if (matchesGoalFilter(ex, ob.goal)) score += 3;
+        if (ob.level === "beginner" && ex.level === "beginner") score += 2;
+        if (ex.videoUrl) score += 4;
+        if (SCHEDULE_ID_SET.has(ex.id)) score += 2;
+        if (ex.gifUrl) score += 1;
+        if (getExerciseSafetyNote(ex, ob)) score -= 8;
+        return { ex, score };
+      })
+      .sort((a, b) => b.score - a.score);
+
+    const buckets = [];
+    const seenBucketKeys = new Set();
+    displayChips.forEach((chip) => {
+      if (chip.type === "group") {
+        const grp = SIMPLE_GROUP_BY_ID.get(chip.id);
+        if (grp && !seenBucketKeys.has(`g:${grp.id}`)) {
+          seenBucketKeys.add(`g:${grp.id}`);
+          buckets.push(new Set(grp.muscles));
+        }
+      } else if (!seenBucketKeys.has(`m:${chip.id}`)) {
+        seenBucketKeys.add(`m:${chip.id}`);
+        buckets.push(new Set([chip.id]));
+      }
+    });
+
+    const picked = [];
+    const pickedIds = new Set();
+    let progress = true;
+    while (picked.length < 8 && buckets.length && progress) {
+      progress = false;
+      for (let i = 0; i < buckets.length && picked.length < 8; i += 1) {
+        const bSet = buckets[i];
+        const found = scoredList.find(
+          (item) => !pickedIds.has(item.ex.id) && (item.ex.primaryMuscles || []).some((m) => bSet.has(m))
+        );
+        if (found) {
+          picked.push(found.ex);
+          pickedIds.add(found.ex.id);
+          progress = true;
+        }
+      }
+    }
+    for (let i = 0; i < scoredList.length && picked.length < 8; i += 1) {
+      if (!pickedIds.has(scoredList[i].ex.id)) {
+        picked.push(scoredList[i].ex);
+        pickedIds.add(scoredList[i].ex.id);
+      }
+    }
 
     const recGrid = document.getElementById("recommendedGrid");
-    recGrid.innerHTML = scored.map((ex) => renderExerciseCardHTML(ex, user)).join("");
+    recGrid.innerHTML = picked.map((ex) => renderExerciseCardHTML(ex, user)).join("");
     attachCardImageHandlers(recGrid);
   }
 
@@ -822,7 +944,13 @@
   function populateMuscleDropdowns() {
     const sel = document.getElementById("exMuscleSelect");
     const cur = sel.value || "all";
-    sel.innerHTML = `<option value="all">All Muscles</option>` + ALL_MUSCLES.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
+    sel.innerHTML = `<option value="all">All Muscles</option>`
+      + `<optgroup label="Main Muscle Groups (Simple)">`
+      + SIMPLE_MUSCLE_GROUPS.map((g) => `<option value="group:${escapeHtml(g.id)}">${escapeHtml(g.label)}</option>`).join("")
+      + `</optgroup>`
+      + `<optgroup label="Specific Anatomical Muscles">`
+      + ALL_MUSCLES.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("")
+      + `</optgroup>`;
     sel.value = cur;
 
     const mEq = document.getElementById("muscleEquipFilter");
@@ -837,11 +965,12 @@
   function getFilteredExercises() {
     const user = getActiveUser();
     const q = state.searchQuery.trim().toLowerCase();
+    const targetMuscleSet = expandMuscleTargetSet(state.muscleFilter);
     return EXERCISES.filter((ex) => {
       if (state.equipmentFilter !== "all" && ex.equipment !== state.equipmentFilter) return false;
-      if (state.muscleFilter !== "all") {
+      if (targetMuscleSet) {
         const allM = [...(ex.primaryMuscles || []), ...(ex.secondaryMuscles || [])];
-        if (!allM.includes(state.muscleFilter)) return false;
+        if (!allM.some((m) => targetMuscleSet.has(m))) return false;
       }
       if (!matchesGoalFilter(ex, state.goalFilter)) return false;
       if (state.levelFilter !== "all" && ex.level !== state.levelFilter) return false;
@@ -878,32 +1007,57 @@
 
   /* ---------- Specific Muscle Training Section ---------- */
   function renderMuscleSection() {
+    const activeGroup = state.selectedMuscleGroup ? SIMPLE_GROUP_BY_ID.get(state.selectedMuscleGroup) : null;
+    const targetMuscles = activeGroup ? activeGroup.muscles : [state.selectedMuscle];
+    const targetSet = new Set(targetMuscles);
+
+    const groupBar = document.getElementById("muscleGroupBar");
+    if (groupBar) {
+      groupBar.innerHTML = SIMPLE_MUSCLE_GROUPS.map((g) => {
+        const isExactGroup = activeGroup && activeGroup.id === g.id;
+        const isSingleMatch = !activeGroup && g.muscles.length === 1 && g.muscles[0] === state.selectedMuscle;
+        const isPartial = !activeGroup && g.muscles.length > 1 && g.muscles.includes(state.selectedMuscle);
+        const cls = isExactGroup || isSingleMatch ? "active" : isPartial ? "active partial" : "";
+        return `<button type="button" class="chip muscle-chip chip-group-pill ${cls}" data-select-muscle-group="${escapeHtml(g.id)}">${escapeHtml(g.label)}</button>`;
+      }).join("");
+    }
+
     const chipBar = document.getElementById("muscleChipBar");
     chipBar.innerHTML = ALL_MUSCLES.map((m) => `
-      <button type="button" class="chip muscle-chip ${state.selectedMuscle === m ? "active" : ""}" data-select-muscle="${escapeHtml(m)}">${escapeHtml(m)}</button>
+      <button type="button" class="chip muscle-chip ${targetSet.has(m) ? "active" : ""}" data-select-muscle="${escapeHtml(m)}">${escapeHtml(m)}</button>
     `).join("");
 
     const mapHost = document.getElementById("muscleMapHost");
-    mapHost.innerHTML = window.MuscleMap.renderMuscleMapHTML(state.selectedMuscle);
+    mapHost.innerHTML = window.MuscleMap.renderMuscleMapHTML(targetSet);
     mapHost.querySelectorAll("[data-muscle]").forEach((zone) => {
       zone.addEventListener("click", () => {
+        state.selectedMuscleGroup = null;
         state.selectedMuscle = zone.dataset.muscle;
         renderMuscleSection();
       });
     });
 
-    const info = window.MuscleMap.MUSCLE_INFO[state.selectedMuscle] || {
+    const baseInfo = window.MuscleMap.MUSCLE_INFO[state.selectedMuscle] || {
       title: state.selectedMuscle,
       role: "Targeted resistance movement.",
       aestheticCue: "Control 8-15 reps with strict tension.",
       strengthCue: "Focus on progressive overload.",
       equipment: ["Barbell", "Dumbbell", "Cable", "Machine"]
     };
+    const info = activeGroup && activeGroup.role
+      ? {
+          title: `${activeGroup.label} Group (${activeGroup.muscles.join(", ")})`,
+          role: activeGroup.role,
+          aestheticCue: activeGroup.aestheticCue,
+          strengthCue: activeGroup.strengthCue,
+          equipment: activeGroup.equipment
+        }
+      : baseInfo;
 
     document.getElementById("muscleDetailCard").innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.5rem;">
         <h3 style="margin:0;font-size:1.15rem;color:#f87171;">${escapeHtml(info.title)}</h3>
-        <span class="badge badge-red">Target Muscle</span>
+        <span class="badge badge-red">${activeGroup ? "Muscle Group" : "Target Muscle"}</span>
       </div>
       <p style="margin:0 0 0.65rem;font-size:0.86rem;color:var(--text-muted);"><strong>Anatomical Function:</strong> ${escapeHtml(info.role)}</p>
       <div class="grid grid-2" style="gap:0.65rem;">
@@ -923,19 +1077,20 @@
 
     const user = getActiveUser();
     const matches = EXERCISES.filter((ex) => {
-      const prim = (ex.primaryMuscles || []).includes(state.selectedMuscle);
-      const sec = (ex.secondaryMuscles || []).includes(state.selectedMuscle);
+      const prim = (ex.primaryMuscles || []).some((m) => targetSet.has(m));
+      const sec = (ex.secondaryMuscles || []).some((m) => targetSet.has(m));
       if (!prim && !sec) return false;
       if (state.muscleEquipFilter !== "all" && ex.equipment !== state.muscleEquipFilter) return false;
       return true;
     }).sort((a, b) => {
-      const aPrim = (a.primaryMuscles || []).includes(state.selectedMuscle) ? 1 : 0;
-      const bPrim = (b.primaryMuscles || []).includes(state.selectedMuscle) ? 1 : 0;
+      const aPrim = (a.primaryMuscles || []).some((m) => targetSet.has(m)) ? 1 : 0;
+      const bPrim = (b.primaryMuscles || []).some((m) => targetSet.has(m)) ? 1 : 0;
       if (bPrim !== aPrim) return bPrim - aPrim;
       return mediaPriorityScore(b) - mediaPriorityScore(a);
     });
 
-    document.getElementById("muscleExerciseHeading").textContent = `${matches.length} Exercises Targeting ${state.selectedMuscle}`;
+    const headingLabel = activeGroup ? activeGroup.label : state.selectedMuscle;
+    document.getElementById("muscleExerciseHeading").textContent = `${matches.length} Exercises Targeting ${headingLabel}`;
     const grid = document.getElementById("muscleExerciseGrid");
     grid.innerHTML = matches.slice(0, 24).map((ex) => renderExerciseCardHTML(ex, user)).join("");
     attachCardImageHandlers(grid);
@@ -1669,6 +1824,9 @@
     document.querySelectorAll("[data-days]").forEach((el) => {
       el.classList.toggle("selected", el.dataset.days === d.days);
     });
+    document.querySelectorAll("[data-split]").forEach((el) => {
+      el.classList.toggle("selected", el.dataset.split === (d.preferredSplit || "auto"));
+    });
     document.querySelectorAll("[data-equip]").forEach((el) => {
       el.classList.toggle("selected", el.dataset.equip === d.equipmentAccess);
     });
@@ -1676,8 +1834,19 @@
       el.classList.toggle("selected", el.dataset.gender === d.gender);
     });
 
-    const host = document.getElementById("quizFocusMuscles");
     const focusSet = new Set(d.focusMuscles || []);
+    const simpleHost = document.getElementById("quizSimpleMuscles");
+    if (simpleHost) {
+      simpleHost.innerHTML = SIMPLE_MUSCLE_GROUPS.map((g) => {
+        const allIn = g.muscles.every((m) => focusSet.has(m));
+        const someIn = g.muscles.some((m) => focusSet.has(m));
+        const cls = allIn ? "active" : someIn ? "active partial" : "";
+        const label = !allIn && someIn ? `${g.label} (Partial)` : g.label;
+        return `<button type="button" class="chip muscle-chip chip-group-pill ${cls}" data-quiz-group="${escapeHtml(g.id)}">${escapeHtml(label)}</button>`;
+      }).join("");
+    }
+
+    const host = document.getElementById("quizFocusMuscles");
     host.innerHTML = ALL_MUSCLES.map((m) => `
       <button type="button" class="chip muscle-chip ${focusSet.has(m) ? "active" : ""}" data-quiz-muscle="${escapeHtml(m)}">${escapeHtml(m)}</button>
     `).join("");
@@ -1845,8 +2014,10 @@
         return;
       }
       user.activeScheduleId = state.selectedCycleId;
+      user.onboarding = { ...defaultOnboarding(), ...(user.onboarding || {}), preferredSplit: state.selectedCycleId };
       saveDB();
       renderCyclesSection();
+      renderOverviewSection();
       showToast("Active weekly cycle updated!");
     });
 
@@ -2121,15 +2292,39 @@
         return;
       }
 
+      const musGroupChip = e.target.closest("[data-select-muscle-group]");
+      if (musGroupChip) {
+        const grp = SIMPLE_GROUP_BY_ID.get(musGroupChip.dataset.selectMuscleGroup);
+        if (grp) {
+          state.selectedMuscleGroup = grp.id;
+          state.selectedMuscle = grp.heroMuscle;
+          renderMuscleSection();
+        }
+        return;
+      }
+
       const musChip = e.target.closest("[data-select-muscle]");
       if (musChip) {
+        state.selectedMuscleGroup = null;
         state.selectedMuscle = musChip.dataset.selectMuscle;
         renderMuscleSection();
         return;
       }
 
+      const jumpMusGroup = e.target.closest("[data-jump-muscle-group]");
+      if (jumpMusGroup) {
+        const grp = SIMPLE_GROUP_BY_ID.get(jumpMusGroup.dataset.jumpMuscleGroup);
+        if (grp) {
+          state.selectedMuscleGroup = grp.id;
+          state.selectedMuscle = grp.heroMuscle;
+          switchTab("muscles");
+        }
+        return;
+      }
+
       const jumpMus = e.target.closest("[data-jump-muscle]");
       if (jumpMus) {
+        state.selectedMuscleGroup = null;
         state.selectedMuscle = jumpMus.dataset.jumpMuscle;
         switchTab("muscles");
         return;
@@ -2194,6 +2389,17 @@
       if (lTile) { readVitalsInputsIntoDraft(); state.quizDraft.level = lTile.dataset.level; syncQuizUI(); return; }
       const dTile = e.target.closest("[data-days]");
       if (dTile) { readVitalsInputsIntoDraft(); state.quizDraft.days = dTile.dataset.days; syncQuizUI(); return; }
+      const sTile = e.target.closest("[data-split]");
+      if (sTile) {
+        readVitalsInputsIntoDraft();
+        const splitId = sTile.dataset.split;
+        state.quizDraft.preferredSplit = splitId;
+        if (splitId === "starter-full-body") state.quizDraft.days = "3";
+        else if (splitId === "upper-lower-endurance") state.quizDraft.days = "4-5";
+        else if (splitId === "arnold-6day" || splitId === "bro-6day" || splitId === "ppl-6day") state.quizDraft.days = "6";
+        syncQuizUI();
+        return;
+      }
       const qTile = e.target.closest("[data-equip]");
       if (qTile) { readVitalsInputsIntoDraft(); state.quizDraft.equipmentAccess = qTile.dataset.equip; syncQuizUI(); return; }
       const genTile = e.target.closest("[data-gender]");
@@ -2225,6 +2431,21 @@
         }
         state.quizDraft.injuries = arr;
         syncQuizUI();
+        return;
+      }
+
+      const qGrp = e.target.closest("[data-quiz-group]");
+      if (qGrp) {
+        readVitalsInputsIntoDraft();
+        const grp = SIMPLE_GROUP_BY_ID.get(qGrp.dataset.quizGroup);
+        if (grp) {
+          const set = new Set(state.quizDraft.focusMuscles || []);
+          const allIn = grp.muscles.every((m) => set.has(m));
+          if (allIn) grp.muscles.forEach((m) => set.delete(m));
+          else grp.muscles.forEach((m) => set.add(m));
+          state.quizDraft.focusMuscles = Array.from(set);
+          syncQuizUI();
+        }
         return;
       }
 

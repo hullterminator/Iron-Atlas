@@ -143,12 +143,21 @@
         <select id="exMuscleSelect" class="select" aria-label="Filter by Muscle">
           <option value="all">All Muscles</option>
         </select>
-        <select id="exGoalSelect" class="select" aria-label="Filter by Training Goal">
-          <option value="all">All Goals (Strength &amp; Aesthetic)</option>
-          <option value="strength">Strength Build (Compound / Heavy)</option>
-          <option value="aesthetic">Aesthetic / Hypertrophy (Isolation &amp; Shape)</option>
-          <option value="starter">Starter Friendly (Beginner)</option>
-          <option value="cardio">Cardio &amp; Conditioning</option>
+        <select id="exGoalSelect" class="select" aria-label="Filter by Training Goal or Split">
+          <option value="all">All Goals &amp; Splits</option>
+          <optgroup label="By Training Goal">
+            <option value="strength">Strength Build (Compound / Heavy)</option>
+            <option value="aesthetic">Aesthetic / Hypertrophy (Isolation &amp; Shape)</option>
+            <option value="starter">Starter Friendly (Beginner)</option>
+            <option value="cardio">Cardio &amp; Conditioning</option>
+          </optgroup>
+          <optgroup label="By Workout Split">
+            <option value="split:arnold-6day">Arnold Split (Chest/Back, Shoulders/Arms, Legs)</option>
+            <option value="split:bro-6day">Bro Split (Dedicated Chest, Back, Legs, Shoulders, Arms)</option>
+            <option value="split:ppl-6day">Push / Pull / Legs (PPL)</option>
+            <option value="split:starter-full-body">Starter Full-Body Cycle</option>
+            <option value="split:upper-lower-endurance">Upper / Lower + Endurance</option>
+          </optgroup>
         </select>
         <select id="exLevelSelect" class="select" aria-label="Filter by Difficulty">
           <option value="all">All Levels</option>
@@ -178,7 +187,13 @@
         </div>
       </div>
 
-      <div class="chip-bar" id="muscleChipBar"></div>
+      <div class="chip-bar-label">Main Muscle Groups (Simple Names)</div>
+      <div class="chip-bar" id="muscleGroupBar" style="margin-bottom:0.6rem;"></div>
+
+      <details class="muscle-advanced-details" id="muscleAnatomyDetails">
+        <summary>Or pick an exact anatomical sub-muscle (17 specific regions)</summary>
+        <div class="chip-bar" id="muscleChipBar" style="margin-top:0.55rem;margin-bottom:0;"></div>
+      </details>
 
       <div class="muscle-layout">
         <div class="anatomy-card">
@@ -486,7 +501,37 @@
         </div>
 
         <div>
-          <strong style="font-size:0.9rem;">4. Available gym equipment?</strong>
+          <strong style="font-size:0.9rem;">4. Preferred training split? (Overrides auto-pick)</strong>
+          <div class="option-grid option-grid-splits" id="quizSplitOptions">
+            <button type="button" class="option-tile" data-split="auto">
+              <strong>Auto-Pick for My Goal</strong>
+              <span>Matches goal &amp; weekly schedule automatically</span>
+            </button>
+            <button type="button" class="option-tile" data-split="arnold-6day">
+              <strong>Arnold Split</strong>
+              <span>Chest &amp; Back · Shoulders &amp; Arms · Legs (6 days)</span>
+            </button>
+            <button type="button" class="option-tile" data-split="bro-6day">
+              <strong>Bro Split</strong>
+              <span>1 focus/day: Chest, Back, Legs, Shoulders, Arms</span>
+            </button>
+            <button type="button" class="option-tile" data-split="ppl-6day">
+              <strong>Push / Pull / Legs (PPL)</strong>
+              <span>6-Day Heavy Push · Pull · Legs A/B cycle</span>
+            </button>
+            <button type="button" class="option-tile" data-split="starter-full-body">
+              <strong>Full-Body Split</strong>
+              <span>3-Day balanced compound + recovery cycle</span>
+            </button>
+            <button type="button" class="option-tile" data-split="upper-lower-endurance">
+              <strong>Upper / Lower + Cardio</strong>
+              <span>4 lifting days + Zone 2 endurance running</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <strong style="font-size:0.9rem;">5. Available gym equipment?</strong>
           <div class="option-grid" id="quizEquipOptions">
             <button type="button" class="option-tile" data-equip="full-gym">
               <strong>Full Commercial Gym</strong>
@@ -508,8 +553,15 @@
         </div>
 
         <div>
-          <strong style="font-size:0.9rem;">5. Priority muscles to emphasize (multi-select)</strong>
-          <div class="chip-bar" id="quizFocusMuscles" style="margin-top:0.45rem;margin-bottom:0;"></div>
+          <strong style="font-size:0.9rem;">6. Which muscle groups do you want to target? (Multi-select)</strong>
+          <div style="font-size:0.78rem;color:var(--text-muted);margin-top:0.15rem;">
+            Pick everyday muscle names — each one automatically includes its anatomical sub-muscles.
+          </div>
+          <div class="chip-bar" id="quizSimpleMuscles" style="margin-top:0.45rem;margin-bottom:0.55rem;"></div>
+          <details class="muscle-advanced-details" id="quizAnatomyDetails" style="margin-bottom:0;">
+            <summary>Optional: Fine-tune exact anatomical muscles (lats, quads, traps, forearms...)</summary>
+            <div class="chip-bar" id="quizFocusMuscles" style="margin-top:0.5rem;margin-bottom:0;"></div>
+          </details>
         </div>
 
         <div class="optional-section-box" id="quizOptionalSection">

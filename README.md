@@ -6,13 +6,14 @@ A zero-build, static **GitHub Pages–ready** workout guide and daily tracker fe
   - **1280×720 H.264 `.mp4` workout videos** (`namnq/workout-free-videos`, CC0 Public Domain) with autoplay-in-viewport cards, playback speed (`0.5x / 1x / 1.5x`), pause/play, and rep timeline scrubbing.
   - **360×360 3D anatomical exercise loops** across all 12 gym equipment categories & 17 muscles (`omercotkd/exercises-gifs` & `hasaneyldrm/exercises-dataset`, © Gym visual — `https://gymvisual.com/`), plus optional `START | PEAK` reference photos from [yuhonas/free-exercise-db](https://github.com/yuhonas/free-exercise-db).
 - **Gym Equipment Filters & Setup Guides** covering Barbell, Dumbbell, Cable, Selectorized/Plate Machines, E-Z Curl Bar, Kettlebells, Bands, Bodyweight, Medicine Ball, Exercise Ball, Foam Roll, and Plates/Specialty Gear.
-- **Interactive Specific Muscle Training Section** with front & back anatomical body maps highlighting target muscles in red and muscle-specific Aesthetic vs. Strength cues.
-- **Weekly Workout Cycles**:
+- **Interactive Specific Muscle Training Section** with **7 everyday muscle groups (`Back`, `Biceps`, `Triceps`, `Legs`, `Abs`, `Chest`, `Shoulders`)** plus 17 detailed anatomical regions on front & back SVG body maps highlighting target muscles in red and muscle-specific Aesthetic vs. Strength cues.
+- **Weekly Workout Cycles & Direct Split Selector**:
   - **Starter Full-Body Weekly Cycle** (ideal for starting up, 3 days resistance + recovery/mobility)
   - **Six-Day Push/Pull/Legs** (Phase A Heavy Tension + Phase B Hypertrophy)
-  - **Six-Day Arnold Split**
-  - **Six-Day Bro Split**
+  - **Six-Day Arnold Split** (`Chest & Back · Shoulders & Arms · Legs`)
+  - **Six-Day Bro Split** (Dedicated `Chest`, `Back`, `Legs`, `Shoulders`, `Arms` days)
   - **Upper/Lower + Endurance Hybrid**
+  - Select your preferred split or simple target muscle groups directly in **Tailor Your Training Plan** or filter exercises by split/group under **Exercises & Equipment**.
 - **Username-Only Sign-In & Multi-User Local Storage** (zero passwords; export/import JSON backup supported).
 - **Onboarding Questionnaire with Optional & 1-Click Skippable Body Vitals & Injury Screening** covering training goal, experience, weekly frequency, equipment access, priority muscles, plus optional Sex/Gender, Age, Height (`cm`/`ft-in`), Weight (`kg`/`lbs`), Resting HR, Blood Pressure, Body Fat %, Sleep, Daily Activity, and Injury/Accident/PAR-Q precautions with automatic Joint Caution filtering.
 - **Daily Check-In Tracker** with exercise completion checkboxes, optional weight/rep notes, streak counter, and 35-day visual check-in calendar.
