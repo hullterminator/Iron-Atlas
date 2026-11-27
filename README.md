@@ -2,7 +2,9 @@
 
 A zero-build, static **GitHub Pages–ready** workout guide and daily tracker featuring:
 
-- **876 Exercises with Smooth 60 FPS Live Animations**: Every exercise card and interactive modal runs a custom **60 FPS HTML5 `<canvas>` Biomechanics & Equipment Animator** (barbells, dumbbells, cables, racks, ab roller, leg machines, foam rollers, cardio, bands) highlighting active red target muscles with smooth sinusoidal curves, phase scrubbing, speed controls, and optional `START | PEAK` photo references from public-domain [yuhonas/free-exercise-db](https://github.com/yuhonas/free-exercise-db).
+- **1,348 Exercises with Real Internet Videos & 3D Motion Loops**:
+  - **1280×720 H.264 `.mp4` workout videos** (`namnq/workout-free-videos`, CC0 Public Domain) with autoplay-in-viewport cards, playback speed (`0.5x / 1x / 1.5x`), pause/play, and rep timeline scrubbing.
+  - **360×360 3D anatomical exercise loops** across all 12 gym equipment categories & 17 muscles (`omercotkd/exercises-gifs` & `hasaneyldrm/exercises-dataset`, © Gym visual — `https://gymvisual.com/`), plus optional `START | PEAK` reference photos from [yuhonas/free-exercise-db](https://github.com/yuhonas/free-exercise-db).
 - **Gym Equipment Filters & Setup Guides** covering Barbell, Dumbbell, Cable, Selectorized/Plate Machines, E-Z Curl Bar, Kettlebells, Bands, Bodyweight, Medicine Ball, Exercise Ball, Foam Roll, and Plates/Specialty Gear.
 - **Interactive Specific Muscle Training Section** with front & back anatomical body maps highlighting target muscles in red and muscle-specific Aesthetic vs. Strength cues.
 - **Weekly Workout Cycles**:
@@ -33,4 +35,6 @@ A zero-build, static **GitHub Pages–ready** workout guide and daily tracker fe
 
 ## Data License & Attribution
 
-- Exercise catalog & start/end motion photos (`0.jpg`/`1.jpg`): [yuhonas/free-exercise-db](https://github.com/yuhonas/free-exercise-db) (**Unlicense / Public Domain**), plus supplemental schedule entries (`Barbell_Hip_Thrust`, `Seated_Leg_Curl`, `Bicycling_Stationary`).
+- **720p H.264 Exercise Videos**: [namnq/workout-free-videos](https://github.com/namnq/workout-free-videos) (**CC0 1.0 Public Domain**) via jsDelivr / GitHub Raw.
+- **3D Anatomical Motion GIFs**: [omercotkd/exercises-gifs](https://github.com/omercotkd/exercises-gifs) & [hasaneyldrm/exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset) (**© Gym visual — https://gymvisual.com/**).
+- **Reference Photos & Schedule Form Notes**: [yuhonas/free-exercise-db](https://github.com/yuhonas/free-exercise-db) (**Unlicense / Public Domain**).

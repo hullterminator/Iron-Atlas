@@ -91,7 +91,7 @@ def main() -> int:
         "skipOptionalQuizBtn", "skipOptionalQuizFooterBtn", "quizGenderOptions",
         "obAge", "obWeight", "obTargetWeight", "obHeightCm", "obHeightFt", "obHeightIn",
         "obRhr", "obBp", "obBodyFat", "obSleep", "obActivity", "quizInjuryChips",
-        "obParqClearance", "obInjuryNotes", "bodyProfileCard", "autoAnimateCardsToggle"
+        "obParqClearance", "obInjuryNotes", "bodyProfileCard", "autoAnimateCardsToggle", "exModalMediaSource"
     ]:
         assert_true(f'id="{required_id}"' in html, f"index.html missing id={required_id}")
     assert_true("C:\\" not in html and "C:/" not in html, "index.html must not contain hardcoded local Windows paths")
@@ -100,7 +100,8 @@ def main() -> int:
     for required_sym in [
         "localStorage", "signInUsername", "recommendScheduleForOnboarding",
         "computeStreak", "renderEquipmentAnimationSVG", "createCanvasAnimation",
-        "registerCardCanvases", "computeBodyMetrics", "getExerciseSafetyNote", "finalizeOnboarding"
+        "registerCardCanvases", "registerCardVideos", "exModalVideo",
+        "computeBodyMetrics", "getExerciseSafetyNote", "finalizeOnboarding"
     ]:
         assert_true(required_sym in app_js, f"app.js missing expected feature symbol: {required_sym}")
 
@@ -108,11 +109,26 @@ def main() -> int:
     for required_sym in ["createCanvasAnimation", "registerCardCanvases", "requestAnimationFrame", "smoothRepCurve"]:
         assert_true(required_sym in animator_js, f"js/equipment-animator.js missing expected smoothness symbol: {required_sym}")
 
+    # Verify every exercise has an HTTPS internet MP4 video or animated GIF, and schedule items are 100% covered
+    ex_by_id = {e["id"]: e for e in exercises}
+    with_mp4 = [e for e in exercises if str(e.get("videoUrl", "")).startswith("https://")]
+    with_gif = [e for e in exercises if str(e.get("gifUrl", "")).startswith("https://")]
+    with_media = [e for e in exercises if str(e.get("videoUrl", "")).startswith("https://") or str(e.get("gifUrl", "")).startswith("https://")]
+    assert_true(len(with_media) == len(exercises), f"Some exercises lack HTTPS videoUrl/gifUrl: {len(exercises) - len(with_media)}")
+    assert_true(len(with_mp4) >= 50, f"Expected >= 50 HTTPS MP4 videos, got {len(with_mp4)}")
+    assert_true(len(with_gif) >= 1300, f"Expected >= 1300 HTTPS animated GIFs, got {len(with_gif)}")
+    for sid in referenced_ids:
+        ex = ex_by_id[sid]
+        assert_true(
+            str(ex.get("videoUrl", "")).startswith("https://") or str(ex.get("gifUrl", "")).startswith("https://"),
+            f"Schedule exercise {sid} lacks HTTPS videoUrl/gifUrl"
+        )
+
     # Verify external image base URLs have valid HTTPS schemes
     for base in ex_payload.get("imageBaseUrls", []):
         assert_true(base.startswith("https://"), f"Non-HTTPS imageBaseUrl: {base}")
 
-    print(f"PASS: Validated {len(exercises)} exercises, {len(found_equipment)} equipment types, {len(found_muscles)} muscles, {len(referenced_ids)} schedule exercise links, 5 weekly cycles, muscle SVG map, username auth, onboarding, and check-in.")
+    print(f"PASS: Validated {len(exercises)} exercises ({len(with_mp4)} MP4 videos, {len(with_gif)} 360px GIFs), {len(found_equipment)} equipment types, {len(found_muscles)} muscles, {len(referenced_ids)} schedule exercise links, 5 weekly cycles, muscle SVG map, username auth, onboarding, and check-in.")
     return 0
 
 

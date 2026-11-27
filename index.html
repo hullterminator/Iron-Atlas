@@ -50,7 +50,7 @@
             </div>
             <h1 id="heroGreeting" style="margin:0 0 0.45rem;font-size:1.75rem;letter-spacing:-0.02em;">Welcome to IronAtlas</h1>
             <p id="heroSubtitle" style="margin:0;color:var(--text-muted);max-width:60ch;">
-              Sign in with just a username, tailor your workouts (Aesthetic, Strength Build, or Starting Up) with optional vitals &amp; injury screening, and explore 876 exercises with smooth 60fps animations.
+              Sign in with just a username, tailor your workouts (Aesthetic, Strength Build, or Starting Up) with optional vitals &amp; injury screening, and watch 1,340+ real gym exercise videos &amp; 3D motion loops.
             </p>
             <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:1rem;">
               <button class="btn btn-primary" id="heroStartQuizBtn">Customize Starting Questions</button>
@@ -108,9 +108,9 @@
       <div class="section-header">
         <div>
           <h2>Recommended Exercises For You</h2>
-          <p>Matched to your goal, equipment access, and focus muscle groups — click any card for animated equipment demo.</p>
+          <p>Matched to your goal, equipment access, and focus muscle groups — click any card for video demo &amp; equipment setup.</p>
         </div>
-        <button class="btn btn-sm" id="viewAllRecommendedBtn">Explore All 876 Exercises &rarr;</button>
+        <button class="btn btn-sm" id="viewAllRecommendedBtn">Explore All Exercises &rarr;</button>
       </div>
       <div class="exercise-grid" id="recommendedGrid"></div>
     </section>
@@ -119,13 +119,13 @@
     <section id="tab-exercises" class="tab-panel hidden">
       <div class="section-header">
         <div>
-          <h2>Exercises &amp; Gym Equipment Animations</h2>
-          <p>Filter by gym equipment to see animated movement loops, interactive machine/rack diagrams, and setup instructions.</p>
+          <h2>Exercises &amp; Gym Equipment Videos</h2>
+          <p>Filter by gym equipment to watch real 720p exercise videos, 3D anatomical loops, and equipment setup instructions.</p>
         </div>
         <div style="display:flex;gap:0.5rem;align-items:center;">
           <label style="font-size:0.82rem;display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer;">
             <input type="checkbox" id="autoAnimateCardsToggle" checked />
-            60fps Live Animations
+            Auto-Play Videos &amp; GIFs
           </label>
           <label style="font-size:0.82rem;display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer;">
             <input type="checkbox" id="bookmarksOnlyToggle" />
@@ -337,6 +337,7 @@
           </div>
 
           <div id="exModalRefStrip" class="modal-ref-strip hidden"></div>
+          <div id="exModalMediaSource" style="margin-top:0.45rem;font-size:0.74rem;color:var(--text-muted);"></div>
 
           <div class="card" style="margin-top:0.85rem;padding:0.9rem;">
             <strong style="font-size:0.86rem;color:var(--cyan);display:block;margin-bottom:0.35rem;" id="exModalEquipTitle">Equipment Setup &amp; Usage</strong>
@@ -638,6 +639,11 @@
       </form>
     </div>
   </div>
+
+  <footer style="max-width:1280px;margin:0 auto;padding:1rem 1.25rem 2.25rem;font-size:0.75rem;color:var(--text-muted);border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+    <span>IronAtlas • Local browser storage only (<code>localStorage</code>) — GitHub Pages ready</span>
+    <span>Videos &amp; Animations: <a href="https://github.com/namnq/workout-free-videos" target="_blank" rel="noopener" style="color:var(--cyan);">namnq/workout-free-videos (CC0)</a> • © Gym visual — <a href="https://gymvisual.com/" target="_blank" rel="noopener" style="color:var(--cyan);">gymvisual.com</a> • Reference stills: yuhonas/free-exercise-db</span>
+  </footer>
 
   <div id="toast" class="toast hidden"></div>
 

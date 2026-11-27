@@ -489,6 +489,45 @@ body.theme-light .equipment-guide-box {
   display: block;
 }
 
+.ex-video-stage {
+  width: 100%;
+  height: 100%;
+  background: #070b14;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+video.card-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: #070b14;
+}
+
+.ex-gif-stage {
+  width: 100%;
+  height: 100%;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+}
+
+img.card-gif {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  transition: transform 0.28s ease;
+}
+
+.ex-card:hover img.card-gif {
+  transform: scale(1.03);
+}
+
 .ex-split-photos {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -830,6 +869,34 @@ body.theme-light .anatomy-figure {
 .anim-viewport canvas {
   width: 100%;
   height: 100%;
+  display: block;
+}
+
+.modal-stage-video {
+  width: 100%;
+  height: 100%;
+  background: #070b14;
+}
+
+video.modal-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #070b14;
+}
+
+.modal-stage-gif {
+  width: 100%;
+  height: 100%;
+  background: #ffffff;
+  padding: 0.5rem;
+}
+
+img.modal-gif {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   display: block;
 }
 

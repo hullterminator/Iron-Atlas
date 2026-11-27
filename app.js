@@ -9,6 +9,9 @@
   const SCHEDULES = window.WORKOUT_SCHEDULES || [];
 
   const EXERCISE_BY_ID = new Map(EXERCISES.map((e) => [e.id, e]));
+  const SCHEDULE_ID_SET = new Set(
+    SCHEDULES.flatMap((s) => (s.days || []).flatMap((d) => (d.exercises || []).map((x) => x.exerciseId)))
+  );
   const ALL_MUSCLES = [
     "chest", "shoulders", "biceps", "triceps", "forearms",
     "lats", "middle back", "lower back", "traps", "abdominals",
@@ -176,10 +179,12 @@
     selectedCycleId: "starter-full-body",
     modalExercise: null,
     modalAnimPlaying: true,
-    modalAnimMode: "canvas", // "canvas" | "photos"
+    modalAnimMode: "video", // "video" | "gif" | "photos"
     modalCycle: 0,
     modalSpeed: 1,
     modalCanvasCtrl: null,
+    modalVideoEl: null,
+    cardVideoObserver: null,
     quizDraft: defaultOnboarding()
   };
 
@@ -380,37 +385,149 @@
     });
   }
 
-  function attachCardImageHandlers(rootEl) {
-    if (window.EquipmentAnimator && typeof window.EquipmentAnimator.registerCardCanvases === "function") {
-      window.EquipmentAnimator.registerCardCanvases(rootEl, (id) => EXERCISE_BY_ID.get(id));
+  function renderOfflineMediaFallback(host, ex) {
+    if (!host || !ex || !window.EquipmentAnimator) return;
+    host.innerHTML = `<div class="svg-fallback">${window.EquipmentAnimator.renderEquipmentAnimationSVG(ex)}</div><span class="ex-anim-pill"><span class="ex-anim-dot"></span>Offline Guide</span>`;
+    if (typeof window.EquipmentAnimator.registerCardCanvases === "function") {
+      window.EquipmentAnimator.registerCardCanvases(host, (id) => EXERCISE_BY_ID.get(id));
     }
-    rootEl.querySelectorAll("img[data-rel]").forEach((img) => {
-      attachFrameFallback(img, () => {
-        const ex = EXERCISE_BY_ID.get(img.dataset.exId);
-        const host = img.parentElement;
-        if (host && ex) {
-          host.innerHTML = `<div class="svg-fallback">${window.EquipmentAnimator.renderEquipmentAnimationSVG(ex)}</div><span class="ex-anim-pill"><span class="ex-anim-dot"></span>Equipment SVG</span>`;
+  }
+
+  function attachGifFallback(img, ex, onAllFailed) {
+    if (!img || !ex) return;
+    const list = (ex.gifFallbacks && ex.gifFallbacks.length) ? ex.gifFallbacks : (ex.gifUrl ? [ex.gifUrl] : []);
+    img.addEventListener("error", () => {
+      const nextIdx = Number(img.dataset.gifIdx || "0") + 1;
+      if (nextIdx < list.length) {
+        img.dataset.gifIdx = String(nextIdx);
+        img.src = list[nextIdx];
+      } else if (ex.posterUrl && img.dataset.usedPoster !== "1") {
+        img.dataset.usedPoster = "1";
+        img.src = ex.posterUrl;
+      } else if (onAllFailed) {
+        onAllFailed(img);
+      } else {
+        renderOfflineMediaFallback(img.parentElement && img.parentElement.parentElement, ex);
+      }
+    });
+  }
+
+  function attachVideoFallback(video, ex, onAllFailed) {
+    if (!video || !ex) return;
+    const list = (ex.videoFallbacks && ex.videoFallbacks.length) ? ex.videoFallbacks : (ex.videoUrl ? [ex.videoUrl] : []);
+    const handleErr = () => {
+      const nextIdx = Number(video.dataset.vidIdx || "0") + 1;
+      if (nextIdx < list.length) {
+        video.dataset.vidIdx = String(nextIdx);
+        video.src = list[nextIdx];
+        video.load();
+        if (video.dataset.inView === "1") {
+          video.play().catch(() => {});
         }
-      });
+      } else if (onAllFailed) {
+        onAllFailed(video);
+      } else if (ex.gifUrl && video.parentElement) {
+        const mediaWrap = video.parentElement.parentElement;
+        if (mediaWrap) {
+          mediaWrap.innerHTML = `
+            <div class="ex-gif-stage">
+              <img class="card-gif" src="${escapeHtml(ex.gifUrl)}" alt="${escapeHtml(ex.name)} motion" loading="lazy" data-gif-idx="0" data-ex-id="${escapeHtml(ex.id)}" />
+            </div>
+            <span class="ex-anim-pill"><span class="ex-anim-dot"></span>3D Motion</span>`;
+          const gifImg = mediaWrap.querySelector("img.card-gif");
+          attachGifFallback(gifImg, ex);
+        }
+      }
+    };
+    video.addEventListener("error", handleErr);
+  }
+
+  function registerCardVideos(rootEl) {
+    if (!rootEl) return;
+    const videos = Array.from(rootEl.querySelectorAll("video[data-card-video]"));
+    if (!videos.length) return;
+    if (typeof IntersectionObserver !== "function") {
+      videos.forEach((v) => v.play().catch(() => {}));
+      return;
+    }
+    if (!state.cardVideoObserver) {
+      state.cardVideoObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          const vid = entry.target;
+          if (entry.isIntersecting) {
+            vid.dataset.inView = "1";
+            vid.play().catch(() => {});
+          } else {
+            vid.dataset.inView = "0";
+            if (!vid.paused) vid.pause();
+          }
+        });
+      }, { rootMargin: "140px" });
+    }
+    videos.forEach((v) => {
+      state.cardVideoObserver.observe(v);
+    });
+  }
+
+  function attachCardImageHandlers(rootEl) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll("video[data-card-video]").forEach((vid) => {
+      const ex = EXERCISE_BY_ID.get(vid.dataset.cardVideo);
+      if (ex) attachVideoFallback(vid, ex);
+    });
+    registerCardVideos(rootEl);
+
+    rootEl.querySelectorAll("img[data-ex-id]").forEach((img) => {
+      const ex = EXERCISE_BY_ID.get(img.dataset.exId);
+      if (img.classList.contains("card-gif") && ex) {
+        attachGifFallback(img, ex);
+      } else if (img.dataset.rel) {
+        attachFrameFallback(img, () => {
+          const host = img.parentElement;
+          if (ex && ex.gifUrl && host) {
+            host.innerHTML = `<div class="ex-gif-stage"><img class="card-gif" src="${escapeHtml(ex.gifUrl)}" alt="${escapeHtml(ex.name)}" loading="lazy" data-gif-idx="0" data-ex-id="${escapeHtml(ex.id)}" /></div><span class="ex-anim-pill"><span class="ex-anim-dot"></span>3D Motion</span>`;
+            attachGifFallback(host.querySelector("img.card-gif"), ex);
+          } else {
+            renderOfflineMediaFallback(host, ex);
+          }
+        });
+      }
     });
   }
 
   function renderExerciseCardHTML(ex, user) {
     const hasImgs = ex.images && ex.images.length > 0;
+    const hasVideo = Boolean(ex.videoUrl);
+    const hasGif = Boolean(ex.gifUrl);
     const img0 = hasImgs ? ex.images[0] : "";
     const img1 = hasImgs ? (ex.images[1] || ex.images[0]) : "";
+    const poster = ex.posterUrl || (img0 ? buildImageSrc(img0, 0) : "");
     const isBookmarked = user && user.bookmarks && user.bookmarks.includes(ex.id);
     const prim = (ex.primaryMuscles || []).join(", ") || "full body";
-    const snippet = (ex.instructions && ex.instructions[0]) || "Click to watch smooth 60fps equipment animation and setup guide.";
+    const snippet = (ex.instructions && ex.instructions[0]) || "Click to watch exercise video demonstration and equipment setup.";
     const ob = getActiveOnboarding();
     const safetyNote = getExerciseSafetyNote(ex, ob);
 
     let mediaHtml;
-    if (state.autoAnimateCards || !hasImgs) {
+    if (state.autoAnimateCards && hasVideo) {
       mediaHtml = `
-        <canvas class="card-anim-canvas" data-card-canvas="${escapeHtml(ex.id)}" aria-label="60fps animated equipment guide for ${escapeHtml(ex.name)}"></canvas>
-        <span class="ex-anim-pill"><span class="ex-anim-dot"></span>60fps Live</span>`;
-    } else if (img1 !== img0) {
+        <div class="ex-video-stage">
+          <video class="card-video" src="${escapeHtml(ex.videoUrl)}" data-card-video="${escapeHtml(ex.id)}" data-vid-idx="0" loop muted playsinline preload="metadata" ${poster ? `poster="${escapeHtml(poster)}"` : ""}></video>
+        </div>
+        <span class="ex-anim-pill"><span class="ex-anim-dot"></span>HD Video</span>`;
+    } else if (state.autoAnimateCards && hasGif) {
+      mediaHtml = `
+        <div class="ex-gif-stage">
+          <img class="card-gif" src="${escapeHtml(ex.gifUrl)}" alt="${escapeHtml(ex.name)} demonstration" loading="lazy" data-gif-idx="0" data-ex-id="${escapeHtml(ex.id)}" />
+        </div>
+        <span class="ex-anim-pill"><span class="ex-anim-dot"></span>3D Motion</span>`;
+    } else if (poster && (!hasImgs || img1 === img0)) {
+      mediaHtml = `
+        <div class="ex-gif-stage">
+          <img class="card-gif" src="${escapeHtml(poster)}" alt="${escapeHtml(ex.name)}" loading="lazy" data-ex-id="${escapeHtml(ex.id)}" />
+        </div>
+        <span class="ex-anim-pill"><span class="ex-anim-dot"></span>Thumbnail</span>`;
+    } else if (hasImgs && img1 !== img0) {
       mediaHtml = `
         <div class="ex-split-photos">
           <div class="ex-split-frame">
@@ -423,10 +540,14 @@
           </div>
         </div>
         <span class="ex-anim-pill"><span class="ex-anim-dot"></span>Reference Photos</span>`;
-    } else {
+    } else if (hasGif) {
       mediaHtml = `
-        <img class="single-photo" src="${escapeHtml(buildImageSrc(img0, 0))}" alt="${escapeHtml(ex.name)}" loading="lazy" data-ex-id="${escapeHtml(ex.id)}" data-rel="${escapeHtml(img0)}" data-base-idx="0" />
-        <span class="ex-anim-pill"><span class="ex-anim-dot"></span>Reference Photo</span>`;
+        <div class="ex-gif-stage">
+          <img class="card-gif" src="${escapeHtml(ex.gifUrl)}" alt="${escapeHtml(ex.name)}" loading="lazy" data-gif-idx="0" data-ex-id="${escapeHtml(ex.id)}" />
+        </div>
+        <span class="ex-anim-pill"><span class="ex-anim-dot"></span>3D Motion</span>`;
+    } else {
+      mediaHtml = `<canvas class="card-anim-canvas" data-card-canvas="${escapeHtml(ex.id)}" aria-label="Exercise preview"></canvas>`;
     }
 
     return `
@@ -442,7 +563,7 @@
           </div>
           <p class="ex-snippet">${escapeHtml(snippet)}</p>
           <div class="ex-actions">
-            <button type="button" class="btn btn-sm btn-primary" data-open-ex="${escapeHtml(ex.id)}" style="flex:1;">Animate Equipment</button>
+            <button type="button" class="btn btn-sm btn-primary" data-open-ex="${escapeHtml(ex.id)}" style="flex:1;">${hasVideo ? "Watch Video" : "View Motion"}</button>
             <button type="button" class="btn btn-sm" data-bookmark-ex="${escapeHtml(ex.id)}" title="Bookmark">${isBookmarked ? "Saved" : "Save"}</button>
           </div>
         </div>
@@ -450,7 +571,7 @@
   }
 
   function startCardAnimationLoop() {
-    // 60fps card canvases are managed via EquipmentAnimator.registerCardCanvases IntersectionObserver pool.
+    registerCardVideos(document);
   }
 
   /* ---------- Navigation & Theme ---------- */
@@ -549,7 +670,7 @@
             <strong style="font-size:0.86rem;">${escapeHtml(item.name)}</strong>
             <div style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(item.sets)} • Rest ${escapeHtml(item.rest)} • ${escapeHtml(item.equipment)}</div>
           </div>
-          <button type="button" class="btn btn-sm btn-cyan" data-open-ex="${escapeHtml(item.exerciseId)}">Animate</button>
+          <button type="button" class="btn btn-sm btn-cyan" data-open-ex="${escapeHtml(item.exerciseId)}">Watch</button>
         </div>`).join("");
     } else {
       previewEl.innerHTML = `<p style="margin:0;color:var(--text-muted);font-size:0.86rem;">Today is a systemic recovery / mobility day in your active cycle. You can still log a rest check-in or train a specific muscle!</p>`;
@@ -574,7 +695,10 @@
 
     renderBodyProfileCard(ob, user);
 
-    // Recommended exercises scored by focus muscles + goal + equipment access + injury safety
+    const viewAllBtn = document.getElementById("viewAllRecommendedBtn");
+    if (viewAllBtn) viewAllBtn.textContent = `Explore All ${EXERCISES.length.toLocaleString()} Exercises \u2192`;
+
+    // Recommended exercises scored by focus muscles + goal + equipment access + video availability + injury safety
     const allowedEq = allowedEquipmentsForAccess(ob.equipmentAccess);
     const focusSet = new Set(focusList);
     const scored = EXERCISES.filter((ex) => {
@@ -586,7 +710,9 @@
       if ((ex.secondaryMuscles || []).some((m) => focusSet.has(m))) score += 2;
       if (matchesGoalFilter(ex, ob.goal)) score += 3;
       if (ob.level === "beginner" && ex.level === "beginner") score += 2;
-      if (ex.images && ex.images.length) score += 2;
+      if (ex.videoUrl) score += 4;
+      if (SCHEDULE_ID_SET.has(ex.id)) score += 2;
+      if (ex.gifUrl) score += 1;
       if (getExerciseSafetyNote(ex, ob)) score -= 8;
       return { ex, score };
     }).sort((a, b) => b.score - a.score).slice(0, 8).map((x) => x.ex);
@@ -704,6 +830,10 @@
     mEq.value = state.muscleEquipFilter;
   }
 
+  function mediaPriorityScore(ex) {
+    return (ex.videoUrl ? 4 : 0) + (SCHEDULE_ID_SET.has(ex.id) ? 2 : 0) + (ex.gifUrl ? 1 : 0);
+  }
+
   function getFilteredExercises() {
     const user = getActiveUser();
     const q = state.searchQuery.trim().toLowerCase();
@@ -723,6 +853,9 @@
         if (!hay.includes(q)) return false;
       }
       return true;
+    }).sort((a, b) => {
+      const diff = mediaPriorityScore(b) - mediaPriorityScore(a);
+      return diff !== 0 ? diff : a.name.localeCompare(b.name);
     });
   }
 
@@ -798,7 +931,8 @@
     }).sort((a, b) => {
       const aPrim = (a.primaryMuscles || []).includes(state.selectedMuscle) ? 1 : 0;
       const bPrim = (b.primaryMuscles || []).includes(state.selectedMuscle) ? 1 : 0;
-      return bPrim - aPrim;
+      if (bPrim !== aPrim) return bPrim - aPrim;
+      return mediaPriorityScore(b) - mediaPriorityScore(a);
     });
 
     document.getElementById("muscleExerciseHeading").textContent = `${matches.length} Exercises Targeting ${state.selectedMuscle}`;
@@ -858,7 +992,7 @@
                   <td><span class="badge badge-cyan">${escapeHtml(item.equipment)}</span></td>
                   <td>${escapeHtml(item.sets)}</td>
                   <td>${escapeHtml(item.rest)}</td>
-                  <td><button type="button" class="btn btn-sm" data-open-ex="${escapeHtml(item.exerciseId)}">Animate</button></td>
+                  <td><button type="button" class="btn btn-sm" data-open-ex="${escapeHtml(item.exerciseId)}">Watch</button></td>
                 </tr>`).join("")}
             </tbody>
           </table>
@@ -1001,14 +1135,23 @@
     }).join("");
   }
 
-  /* ---------- Exercise Animation Modal ---------- */
+  function getAvailableModalModes(ex) {
+    const modes = [];
+    if (ex.videoUrl) modes.push("video");
+    if (ex.gifUrl) modes.push("gif");
+    if (ex.images && ex.images.length) modes.push("photos");
+    return modes;
+  }
+
+  /* ---------- Exercise Video & Equipment Modal ---------- */
   function openExerciseModal(exerciseId) {
     const ex = EXERCISE_BY_ID.get(exerciseId) || EXERCISES[0];
     if (!ex) return;
     state.modalExercise = ex;
     state.modalAnimPlaying = true;
     state.modalCycle = 0;
-    state.modalAnimMode = "canvas";
+    const modes = getAvailableModalModes(ex);
+    state.modalAnimMode = modes[0] || "canvas";
 
     const ob = getActiveOnboarding();
     const presc = GOAL_PRESCRIPTIONS[ob.goal] || GOAL_PRESCRIPTIONS.starter;
@@ -1066,11 +1209,24 @@
       refStrip.innerHTML = "";
     }
 
+    const srcNote = document.getElementById("exModalMediaSource");
+    if (srcNote) {
+      srcNote.textContent = ex.mediaAttribution ? `Video / Animation Source: ${ex.mediaAttribution}` : "";
+    }
+
     document.getElementById("exerciseModal").classList.remove("hidden");
     renderModalAnimationStage();
   }
 
   function destroyModalCanvas() {
+    if (state.modalVideoEl) {
+      try {
+        state.modalVideoEl.pause();
+        state.modalVideoEl.removeAttribute("src");
+        state.modalVideoEl.load();
+      } catch (_) {}
+      state.modalVideoEl = null;
+    }
     if (state.modalCanvasCtrl) {
       state.modalCanvasCtrl.destroy();
       state.modalCanvasCtrl = null;
@@ -1094,16 +1250,92 @@
     const modeBtn = document.getElementById("exAnimModeBtn");
     const playBtn = document.getElementById("exAnimPlayBtn");
     const frameBtn = document.getElementById("exFrameStepBtn");
+    const speedSel = document.getElementById("exAnimSpeedSelect");
     const scrubRow = document.querySelector(".anim-scrub-row");
 
-    const hasPhotos = ex.images && ex.images.length > 0;
-    playBtn.textContent = state.modalAnimPlaying ? "Pause" : "Play";
-    modeBtn.classList.toggle("hidden", !hasPhotos);
-    modeBtn.textContent = state.modalAnimMode === "canvas" ? "Start & Peak Photos" : "60fps Equipment Motion";
-    frameBtn.textContent = state.modalCycle >= 0.4 && state.modalCycle <= 0.6 ? "Jump: Start" : "Jump: Peak";
+    const modes = getAvailableModalModes(ex);
+    if (!modes.includes(state.modalAnimMode)) {
+      state.modalAnimMode = modes[0] || "canvas";
+    }
+    const mode = state.modalAnimMode;
+    const modeLabels = {
+      video: "HD Video",
+      gif: "3D Motion GIF",
+      photos: "Start & Peak Photos"
+    };
 
-    if (state.modalAnimMode === "photos" && hasPhotos) {
+    if (modes.length > 1) {
+      const nextMode = modes[(modes.indexOf(mode) + 1) % modes.length];
+      modeBtn.classList.remove("hidden");
+      modeBtn.textContent = `Switch: ${modeLabels[nextMode] || nextMode}`;
+    } else {
+      modeBtn.classList.add("hidden");
+    }
+
+    if (mode === "video" && ex.videoUrl) {
+      if (scrubRow) scrubRow.classList.remove("hidden");
+      if (playBtn) {
+        playBtn.classList.remove("hidden");
+        playBtn.textContent = state.modalAnimPlaying ? "Pause" : "Play";
+      }
+      if (frameBtn) {
+        frameBtn.classList.remove("hidden");
+        frameBtn.textContent = state.modalCycle >= 0.4 && state.modalCycle <= 0.6 ? "Jump: Start" : "Jump: Peak";
+      }
+      if (speedSel) speedSel.classList.remove("hidden");
+
+      const poster = ex.posterUrl || (ex.images && ex.images[0] ? buildImageSrc(ex.images[0], 0) : "");
+      viewport.innerHTML = `
+        <div class="ex-video-stage modal-stage-video">
+          <video id="exModalVideo" class="modal-video" src="${escapeHtml(ex.videoUrl)}" loop muted playsinline autoplay preload="auto" data-vid-idx="0" ${poster ? `poster="${escapeHtml(poster)}"` : ""}></video>
+        </div>`;
+
+      const vid = document.getElementById("exModalVideo");
+      state.modalVideoEl = vid;
+      vid.playbackRate = state.modalSpeed;
+      vid.addEventListener("loadedmetadata", () => {
+        if (state.modalCycle > 0 && Number.isFinite(vid.duration) && vid.duration > 0) {
+          vid.currentTime = state.modalCycle * vid.duration;
+        }
+        if (state.modalAnimPlaying) vid.play().catch(() => {});
+        else vid.pause();
+      });
+      vid.addEventListener("timeupdate", () => {
+        if (Number.isFinite(vid.duration) && vid.duration > 0) {
+          state.modalCycle = vid.currentTime / vid.duration;
+          updateScrubUI(state.modalCycle);
+        }
+      });
+      attachVideoFallback(vid, ex, () => {
+        state.modalAnimMode = ex.gifUrl ? "gif" : "photos";
+        renderModalAnimationStage();
+      });
+      updateScrubUI(state.modalCycle);
+    } else if (mode === "gif" && ex.gifUrl) {
       if (scrubRow) scrubRow.classList.add("hidden");
+      if (playBtn) playBtn.classList.add("hidden");
+      if (frameBtn) frameBtn.classList.add("hidden");
+      if (speedSel) speedSel.classList.add("hidden");
+
+      viewport.innerHTML = `
+        <div class="ex-gif-stage modal-stage-gif">
+          <img id="exModalGif" class="modal-gif" src="${escapeHtml(ex.gifUrl)}" alt="${escapeHtml(ex.name)} demonstration" data-gif-idx="0" />
+        </div>`;
+      const gifImg = document.getElementById("exModalGif");
+      attachGifFallback(gifImg, ex, () => {
+        if (ex.images && ex.images.length) {
+          state.modalAnimMode = "photos";
+          renderModalAnimationStage();
+        } else {
+          state.modalAnimMode = "canvas";
+          renderModalAnimationStage();
+        }
+      });
+    } else if (mode === "photos" && ex.images && ex.images.length) {
+      if (scrubRow) scrubRow.classList.add("hidden");
+      if (playBtn) playBtn.classList.add("hidden");
+      if (frameBtn) frameBtn.classList.add("hidden");
+      if (speedSel) speedSel.classList.add("hidden");
       const rel0 = ex.images[0];
       const rel1 = ex.images[1] || ex.images[0];
       viewport.innerHTML = `
@@ -1125,18 +1357,26 @@
       });
     } else {
       if (scrubRow) scrubRow.classList.remove("hidden");
-      viewport.innerHTML = `<canvas id="exModalCanvas" aria-label="60fps animated equipment guide"></canvas>`;
+      if (playBtn) playBtn.classList.remove("hidden");
+      if (frameBtn) frameBtn.classList.remove("hidden");
+      if (speedSel) speedSel.classList.remove("hidden");
+      viewport.innerHTML = `<canvas id="exModalCanvas" aria-label="Offline equipment guide"></canvas>`;
       const canvas = document.getElementById("exModalCanvas");
-      state.modalCanvasCtrl = window.EquipmentAnimator.createCanvasAnimation(canvas, ex, {
-        paused: !state.modalAnimPlaying,
-        speed: state.modalSpeed,
-        onFrame: (cycle01) => {
-          state.modalCycle = cycle01;
-          updateScrubUI(cycle01);
+      if (window.EquipmentAnimator) {
+        if (typeof window.EquipmentAnimator.registerCardCanvases === "function") {
+          window.EquipmentAnimator.registerCardCanvases(viewport, (id) => EXERCISE_BY_ID.get(id));
         }
-      });
-      state.modalCanvasCtrl.setCycle(state.modalCycle);
-      updateScrubUI(state.modalCycle);
+        state.modalCanvasCtrl = window.EquipmentAnimator.createCanvasAnimation(canvas, ex, {
+          paused: !state.modalAnimPlaying,
+          speed: state.modalSpeed,
+          onFrame: (cycle01) => {
+            state.modalCycle = cycle01;
+            updateScrubUI(cycle01);
+          }
+        });
+        state.modalCanvasCtrl.setCycle(state.modalCycle);
+        updateScrubUI(state.modalCycle);
+      }
     }
   }
 
@@ -1558,7 +1798,11 @@
     });
     document.getElementById("exAnimPlayBtn").addEventListener("click", () => {
       state.modalAnimPlaying = !state.modalAnimPlaying;
-      if (state.modalCanvasCtrl) {
+      if (state.modalVideoEl) {
+        if (state.modalAnimPlaying) state.modalVideoEl.play().catch(() => {});
+        else state.modalVideoEl.pause();
+        document.getElementById("exAnimPlayBtn").textContent = state.modalAnimPlaying ? "Pause" : "Play";
+      } else if (state.modalCanvasCtrl) {
         state.modalCanvasCtrl.setPlaying(state.modalAnimPlaying);
         document.getElementById("exAnimPlayBtn").textContent = state.modalAnimPlaying ? "Pause" : "Play";
       } else {
@@ -1566,13 +1810,24 @@
       }
     });
     document.getElementById("exAnimModeBtn").addEventListener("click", () => {
-      state.modalAnimMode = state.modalAnimMode === "canvas" ? "photos" : "canvas";
+      const ex = state.modalExercise;
+      if (!ex) return;
+      const modes = getAvailableModalModes(ex);
+      if (modes.length > 1) {
+        state.modalAnimMode = modes[(modes.indexOf(state.modalAnimMode) + 1) % modes.length];
+      }
       renderModalAnimationStage();
     });
     document.getElementById("exFrameStepBtn").addEventListener("click", () => {
       state.modalAnimPlaying = false;
       state.modalCycle = state.modalCycle >= 0.4 && state.modalCycle <= 0.6 ? 0 : 0.5;
-      if (state.modalCanvasCtrl) {
+      if (state.modalVideoEl && Number.isFinite(state.modalVideoEl.duration) && state.modalVideoEl.duration > 0) {
+        state.modalVideoEl.pause();
+        state.modalVideoEl.currentTime = state.modalCycle * state.modalVideoEl.duration;
+        updateScrubUI(state.modalCycle);
+        document.getElementById("exAnimPlayBtn").textContent = "Play";
+        document.getElementById("exFrameStepBtn").textContent = state.modalCycle >= 0.4 ? "Jump: Start" : "Jump: Peak";
+      } else if (state.modalCanvasCtrl) {
         state.modalCanvasCtrl.setPlaying(false);
         state.modalCanvasCtrl.setCycle(state.modalCycle);
         updateScrubUI(state.modalCycle);
@@ -1585,7 +1840,10 @@
     document.getElementById("exAnimScrub").addEventListener("input", (e) => {
       state.modalAnimPlaying = false;
       state.modalCycle = Number(e.target.value || 0) / 100;
-      if (state.modalCanvasCtrl) {
+      if (state.modalVideoEl && Number.isFinite(state.modalVideoEl.duration) && state.modalVideoEl.duration > 0) {
+        state.modalVideoEl.pause();
+        state.modalVideoEl.currentTime = state.modalCycle * state.modalVideoEl.duration;
+      } else if (state.modalCanvasCtrl) {
         state.modalCanvasCtrl.setPlaying(false);
         state.modalCanvasCtrl.setCycle(state.modalCycle);
       }
@@ -1594,6 +1852,9 @@
     });
     document.getElementById("exAnimSpeedSelect").addEventListener("change", (e) => {
       state.modalSpeed = Number(e.target.value || 1);
+      if (state.modalVideoEl) {
+        state.modalVideoEl.playbackRate = state.modalSpeed;
+      }
       if (state.modalCanvasCtrl) {
         state.modalCanvasCtrl.setSpeed(state.modalSpeed);
       }
