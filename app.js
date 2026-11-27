@@ -1143,6 +1143,123 @@
     return modes;
   }
 
+  const ALT_STOP_WORDS = new Set([
+    "barbell", "dumbbell", "dumbbells", "cable", "machine", "lever", "smith", "sled",
+    "kettlebell", "kettlebells", "band", "bands", "resistance", "body", "bodyweight",
+    "ez", "e-z", "assisted", "weighted", "seated", "standing", "lying", "one", "arm",
+    "two", "single", "alternate", "alternating", "grip", "wide", "close", "medium",
+    "narrow", "male", "female", "with", "on", "over", "the", "a", "in", "v", "2", "3"
+  ]);
+
+  function extractMovementTokens(name) {
+    return new Set(
+      String(name || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length > 2 && !ALT_STOP_WORDS.has(w))
+    );
+  }
+
+  function getAlternativeExercises(ex, ob, maxCount = 4) {
+    if (!ex) return [];
+    const primSet = new Set(ex.primaryMuscles || []);
+    const secSet = new Set(ex.secondaryMuscles || []);
+    const baseTokens = extractMovementTokens(ex.name);
+    const allowedEq = allowedEquipmentsForAccess(ob && ob.equipmentAccess);
+
+    const scoreCandidate = (cand, requirePrimary) => {
+      if (cand.id === ex.id || cand.equipment === ex.equipment) return null;
+      const cPrim = cand.primaryMuscles || [];
+      const cSec = cand.secondaryMuscles || [];
+      const primOverlap = cPrim.filter((m) => primSet.has(m)).length;
+      const secOverlap = cSec.filter((m) => primSet.has(m) || secSet.has(m)).length;
+      if (requirePrimary && primOverlap === 0) return null;
+      if (!requirePrimary && primOverlap === 0 && secOverlap === 0) return null;
+
+      let score = primOverlap * 6 + secOverlap * 2;
+      const candTokens = extractMovementTokens(cand.name);
+      baseTokens.forEach((tok) => {
+        if (candTokens.has(tok)) score += 4;
+      });
+      if (allowedEq && allowedEq.has(cand.equipment)) score += 4;
+      if (cand.videoUrl) score += 5;
+      if (SCHEDULE_ID_SET.has(cand.id)) score += 2;
+      if (cand.gifUrl) score += 1;
+      if (getExerciseSafetyNote(cand, ob)) score -= 12;
+      return { ex: cand, score };
+    };
+
+    const primaryMatches = EXERCISES.map((c) => scoreCandidate(c, true))
+      .filter(Boolean)
+      .sort((a, b) => b.score - a.score);
+
+    const pool = primaryMatches.length >= maxCount
+      ? primaryMatches
+      : EXERCISES.map((c) => scoreCandidate(c, false)).filter(Boolean).sort((a, b) => b.score - a.score);
+
+    const picked = [];
+    const seenIds = new Set();
+    const usedEquip = new Set();
+
+    // First pass: pick top match per distinct alternative equipment type for variety
+    for (const item of pool) {
+      if (picked.length >= maxCount) break;
+      const eq = item.ex.equipment || "other";
+      if (!usedEquip.has(eq)) {
+        usedEquip.add(eq);
+        seenIds.add(item.ex.id);
+        picked.push(item.ex);
+      }
+    }
+    // Second pass: top up remaining slots if fewer distinct equipment types exist
+    for (const item of pool) {
+      if (picked.length >= maxCount) break;
+      if (!seenIds.has(item.ex.id)) {
+        seenIds.add(item.ex.id);
+        picked.push(item.ex);
+      }
+    }
+    return picked;
+  }
+
+  function renderModalAlternatives(ex, ob) {
+    const host = document.getElementById("exModalAlternatives");
+    const list = document.getElementById("exModalAltList");
+    const sub = document.getElementById("exModalAltSub");
+    if (!host || !list) return;
+
+    const alts = getAlternativeExercises(ex, ob, 4);
+    if (!alts.length) {
+      host.classList.add("hidden");
+      list.innerHTML = "";
+      return;
+    }
+
+    const targetLabel = (ex.primaryMuscles || []).join(", ") || "target muscle";
+    if (sub) {
+      sub.textContent = `Same target (${targetLabel}) without "${ex.equipment || "this"}"`;
+    }
+
+    list.innerHTML = alts.map((alt) => {
+      const caution = getExerciseSafetyNote(alt, ob);
+      const mediaTag = alt.videoUrl ? "HD Video" : "3D Motion";
+      return `
+        <button type="button" class="alt-equip-item" data-open-ex="${escapeHtml(alt.id)}" title="Switch to ${escapeHtml(alt.name)}">
+          <div>
+            <strong style="font-size:0.84rem;display:block;color:var(--text);">${escapeHtml(alt.name)}</strong>
+            <div style="display:flex;gap:0.3rem;flex-wrap:wrap;margin-top:0.22rem;">
+              <span class="badge badge-cyan">${escapeHtml(alt.equipment || "other")}</span>
+              <span class="badge badge-green">${mediaTag}</span>
+              ${caution ? `<span class="badge badge-amber">Joint Caution</span>` : ""}
+            </div>
+          </div>
+          <span class="btn btn-sm" style="pointer-events:none;flex-shrink:0;">Swap &rarr;</span>
+        </button>`;
+    }).join("");
+    host.classList.remove("hidden");
+  }
+
   /* ---------- Exercise Video & Equipment Modal ---------- */
   function openExerciseModal(exerciseId) {
     const ex = EXERCISE_BY_ID.get(exerciseId) || EXERCISES[0];
@@ -1181,6 +1298,8 @@
     document.getElementById("exModalInstructions").innerHTML = (ex.instructions || ["Perform controlled reps with full range of motion."])
       .map((step) => `<li>${escapeHtml(step)}</li>`).join("");
 
+    renderModalAlternatives(ex, ob);
+
     const user = getActiveUser();
     const bookmarked = user && user.bookmarks && user.bookmarks.includes(ex.id);
     document.getElementById("exModalBookmarkBtn").textContent = bookmarked ? "Bookmarked (Remove)" : "Bookmark Exercise";
@@ -1214,7 +1333,10 @@
       srcNote.textContent = ex.mediaAttribution ? `Video / Animation Source: ${ex.mediaAttribution}` : "";
     }
 
-    document.getElementById("exerciseModal").classList.remove("hidden");
+    const modal = document.getElementById("exerciseModal");
+    modal.classList.remove("hidden");
+    const box = modal.querySelector(".modal-box");
+    if (box) box.scrollTop = 0;
     renderModalAnimationStage();
   }
 

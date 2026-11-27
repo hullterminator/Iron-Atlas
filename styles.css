@@ -959,6 +959,46 @@ img.modal-gif {
   background: var(--bg-elev);
 }
 
+.alt-equip-card {
+  padding: 0.85rem;
+  background: var(--bg-elev);
+}
+
+.alt-equip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.55rem;
+}
+
+.alt-equip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.alt-equip-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: border-color 0.14s ease, transform 0.12s ease;
+}
+
+.alt-equip-item:hover {
+  border-color: var(--cyan);
+  transform: translateY(-1px);
+}
+
 /* SVG Motion Animations */
 @keyframes bobY {
   0%, 100% { transform: translateY(0px); }

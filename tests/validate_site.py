@@ -91,7 +91,8 @@ def main() -> int:
         "skipOptionalQuizBtn", "skipOptionalQuizFooterBtn", "quizGenderOptions",
         "obAge", "obWeight", "obTargetWeight", "obHeightCm", "obHeightFt", "obHeightIn",
         "obRhr", "obBp", "obBodyFat", "obSleep", "obActivity", "quizInjuryChips",
-        "obParqClearance", "obInjuryNotes", "bodyProfileCard", "autoAnimateCardsToggle", "exModalMediaSource"
+        "obParqClearance", "obInjuryNotes", "bodyProfileCard", "autoAnimateCardsToggle", "exModalMediaSource",
+        "exModalAlternatives", "exModalAltList"
     ]:
         assert_true(f'id="{required_id}"' in html, f"index.html missing id={required_id}")
     assert_true("C:\\" not in html and "C:/" not in html, "index.html must not contain hardcoded local Windows paths")
@@ -101,6 +102,7 @@ def main() -> int:
         "localStorage", "signInUsername", "recommendScheduleForOnboarding",
         "computeStreak", "renderEquipmentAnimationSVG", "createCanvasAnimation",
         "registerCardCanvases", "registerCardVideos", "exModalVideo",
+        "getAlternativeExercises", "renderModalAlternatives",
         "computeBodyMetrics", "getExerciseSafetyNote", "finalizeOnboarding"
     ]:
         assert_true(required_sym in app_js, f"app.js missing expected feature symbol: {required_sym}")
