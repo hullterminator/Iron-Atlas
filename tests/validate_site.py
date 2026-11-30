@@ -133,7 +133,7 @@ def main() -> int:
     # 4. Validate simple muscle groups & training split customization (AC4)
     for marker in ['id="quizSplitOptions"', 'id="quizSimpleMuscles"', 'id="muscleGroupBar"', 'value="split:arnold-6day"', 'value="split:bro-6day"']:
         assert_true(marker in html, f"index.html missing customization marker {marker}")
-    for js_marker in ["SIMPLE_MUSCLE_GROUPS", "SCHEDULE_EXERCISE_MAP", "preferredSplit", "data-quiz-group", "data-split"]:
+    for js_marker in ["SIMPLE_MUSCLE_GROUPS", "SCHEDULE_EXERCISE_MAP", "preferredSplit", "data-quiz-group", "data-split", "adaptSessionExercises"]:
         assert_true(js_marker in app_js, f"app.js missing customization/split marker {js_marker}")
 
     print(f"PASS: Validated {len(exercises)} exercises ({len(with_mp4)} MP4 videos, {len(with_gif)} 360px GIFs), {len(found_equipment)} equipment types, {len(found_muscles)} muscles, {len(referenced_ids)} schedule exercise links, 5 weekly cycles, muscle SVG map, username auth, onboarding, check-in, simple muscle groups, and split options.")

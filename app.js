@@ -742,11 +742,13 @@
 
     const previewEl = document.getElementById("todaySessionPreview");
     if (todayPlan && todayPlan.exercises.length) {
-      previewEl.innerHTML = todayPlan.exercises.map((item) => `
+      const tailoredToday = adaptSessionExercises(todayPlan.exercises, ob);
+      previewEl.innerHTML = tailoredToday.map((item) => `
         <div class="checklist-item">
           <div>
             <strong style="font-size:0.86rem;">${escapeHtml(item.name)}</strong>
-            <div style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(item.sets)} • Rest ${escapeHtml(item.rest)} • ${escapeHtml(item.equipment)}</div>
+            ${item.adaptedFrom ? `<span class="badge badge-green" style="margin-left:0.35rem;">Adapted</span>` : ""}
+            <div style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(item.sets)} • Rest ${escapeHtml(item.rest)} • ${escapeHtml(item.equipment)}${item.adaptedFrom ? ` (replaces ${escapeHtml(item.adaptedFrom)})` : ""}</div>
           </div>
           <button type="button" class="btn btn-sm btn-cyan" data-open-ex="${escapeHtml(item.exerciseId)}">Watch</button>
         </div>`).join("");
@@ -1118,8 +1120,11 @@
       <p style="margin:0;font-size:0.88rem;color:var(--text-muted);">${escapeHtml(sched.summary)}</p>
     `;
 
+    const ob = getActiveOnboarding();
     const daysHost = document.getElementById("cycleDaysContainer");
-    daysHost.innerHTML = sched.days.map((d, idx) => `
+    daysHost.innerHTML = sched.days.map((d, idx) => {
+      const adaptedList = d.exercises.length ? adaptSessionExercises(d.exercises, ob) : [];
+      return `
       <div class="schedule-day">
         <div class="schedule-day-head">
           <div>
@@ -1129,7 +1134,7 @@
           </div>
           <button type="button" class="btn btn-sm btn-green" data-checkin-cycle="${escapeHtml(sched.id)}" data-checkin-day-idx="${idx}">Check In This Day</button>
         </div>
-        ${d.exercises.length ? `
+        ${adaptedList.length ? `
           <table class="schedule-table">
             <thead>
               <tr>
@@ -1141,9 +1146,12 @@
               </tr>
             </thead>
             <tbody>
-              ${d.exercises.map((item) => `
+              ${adaptedList.map((item) => `
                 <tr>
-                  <td><strong>${escapeHtml(item.name)}</strong></td>
+                  <td>
+                    <strong>${escapeHtml(item.name)}</strong>
+                    ${item.adaptedFrom ? `<span class="badge badge-green" style="margin-left:0.35rem;">Adapted</span>` : ""}
+                  </td>
                   <td><span class="badge badge-cyan">${escapeHtml(item.equipment)}</span></td>
                   <td>${escapeHtml(item.sets)}</td>
                   <td>${escapeHtml(item.rest)}</td>
@@ -1153,7 +1161,8 @@
           </table>
         ` : `<p style="margin:0;font-size:0.84rem;color:var(--text-muted);">Systemic recovery day — focus on sleep, hydration, and light walking.</p>`}
       </div>
-    `).join("");
+    `;
+    }).join("");
   }
 
   /* ---------- Daily Check-In Section ---------- */
@@ -1260,7 +1269,7 @@
     if (val.startsWith("cycle:")) {
       const idx = Number(val.split(":")[1]);
       const day = sched.days[idx];
-      exercises = (day && day.exercises) || [];
+      exercises = adaptSessionExercises((day && day.exercises) || [], getActiveOnboarding());
     } else if (val === "custom:muscle") {
       exercises = EXERCISES.filter((e) => (e.primaryMuscles || []).includes(state.selectedMuscle)).slice(0, 6).map((e) => ({
         name: e.name,
@@ -1376,6 +1385,67 @@
       }
     }
     return picked;
+  }
+
+  function adaptSessionExercises(items, ob) {
+    if (!items || !items.length) return [];
+    const allowedEq = allowedEquipmentsForAccess(ob && ob.equipmentAccess);
+    if (!allowedEq) return items;
+
+    const usedIds = new Set();
+    return items.map((item) => {
+      const orig = EXERCISE_BY_ID.get(item.exerciseId);
+      const itemEq = (orig && orig.equipment) || item.equipment || "other";
+      if ((orig && orig.category === "cardio") || (allowedEq.has(itemEq) && (!orig || !getExerciseSafetyNote(orig, ob)))) {
+        usedIds.add(item.exerciseId);
+        return item;
+      }
+
+      const primSet = new Set((orig && orig.primaryMuscles) || []);
+      const secSet = new Set((orig && orig.secondaryMuscles) || []);
+      const baseTokens = extractMovementTokens(item.name);
+
+      const rank = (requirePrimary) => EXERCISES
+        .filter((cand) => allowedEq.has(cand.equipment) && !usedIds.has(cand.id))
+        .map((cand) => {
+          const primOverlap = (cand.primaryMuscles || []).filter((m) => primSet.has(m)).length;
+          const secOverlap = (cand.secondaryMuscles || []).filter((m) => primSet.has(m) || secSet.has(m)).length;
+          if (requirePrimary && primOverlap === 0) return null;
+          if (!requirePrimary && primOverlap === 0 && secOverlap === 0) return null;
+
+          let score = primOverlap * 8 + secOverlap * 3;
+          const candTokens = extractMovementTokens(cand.name);
+          baseTokens.forEach((tok) => {
+            if (candTokens.has(tok)) score += 4;
+          });
+          if (cand.videoUrl) score += 5;
+          if (SCHEDULE_ID_SET.has(cand.id)) score += 2;
+          if (cand.gifUrl) score += 1;
+          if (!orig || (orig.category !== "stretching" && orig.category !== "cardio")) {
+            if (cand.category === "strength") score += 8;
+            if (cand.category === "stretching" || cand.category === "cardio") score -= 14;
+          }
+          if (getExerciseSafetyNote(cand, ob)) score -= 12;
+          return { cand, score };
+        })
+        .filter(Boolean)
+        .sort((a, b) => b.score - a.score);
+
+      const primary = rank(true);
+      const best = primary[0] || rank(false)[0];
+      if (!best) {
+        usedIds.add(item.exerciseId);
+        return item;
+      }
+      usedIds.add(best.cand.id);
+      return {
+        ...item,
+        name: best.cand.name,
+        exerciseId: best.cand.id,
+        equipment: best.cand.equipment,
+        adaptedFrom: item.name
+      };
+    });
   }
 
   function renderModalAlternatives(ex, ob) {
